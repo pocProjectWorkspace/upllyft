@@ -219,7 +219,7 @@ export default function QuestionsPage() {
                       key={q}
                       onClick={() =>
                         router.push(
-                          `/posts/create?type=QUESTION&title=${encodeURIComponent(q)}`,
+                          `/community/posts/create?type=QUESTION&title=${encodeURIComponent(q)}`,
                         )
                       }
                       className="w-full text-left p-3 rounded-xl bg-white border border-gray-200 hover:border-pink-300 hover:bg-pink-50/50 transition-colors group"

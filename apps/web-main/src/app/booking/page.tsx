@@ -559,7 +559,7 @@ function MarketplaceGrid() {
         {/* India model: therapists first, clinics alongside — one quiet cross-link */}
         {serviceModel !== 'CLINIC_DIRECTORY' && isParent && (
           <a
-            href={`/clinics${typeof window !== 'undefined' ? window.location.search : ''}`}
+            href={`/booking/clinics${typeof window !== 'undefined' ? window.location.search : ''}`}
             className="block rounded-2xl border border-gray-200 bg-white px-5 py-4 text-sm text-gray-600 hover:border-teal-300 transition-colors"
           >
             Prefer one team for everything?{' '}

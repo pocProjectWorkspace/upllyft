@@ -407,7 +407,7 @@ function AssessmentCard({
             className="w-full"
             onClick={() =>
               router.push(
-                `/${assessment.id}/questionnaire?tier=${isTier2Required ? '2' : '1'}`,
+                `/screening/${assessment.id}/questionnaire?tier=${isTier2Required ? '2' : '1'}`,
               )
             }
           >

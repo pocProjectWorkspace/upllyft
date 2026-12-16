@@ -138,6 +138,9 @@ export function useVerifyUser() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['admin', 'verification'] });
       qc.invalidateQueries({ queryKey: ['admin', 'verification-stats'] });
+      // The dashboard's pending-verification count comes from these.
+      qc.invalidateQueries({ queryKey: ['admin', 'stats'] });
+      qc.invalidateQueries({ queryKey: ['admin', 'moderation-stats'] });
     },
   });
 }
