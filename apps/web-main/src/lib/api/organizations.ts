@@ -13,7 +13,7 @@ export interface OrgDetails {
   primaryColor?: string | null;
   secondaryColor?: string | null;
   accentColor?: string | null;
-  isVerified: boolean;
+  status?: OrgStatus;
 }
 
 export interface OrgStats {
@@ -25,6 +25,9 @@ export interface OrgStats {
   pendingFamilies: number;
 }
 
+/** The organisation's own lifecycle, not the member's. Only ACTIVE orgs open the dashboard. */
+export type OrgStatus = 'INVITED' | 'SETTING_UP' | 'IN_REVIEW' | 'ACTIVE' | 'SUSPENDED';
+
 export interface MyOrgMembership {
   role: 'ADMIN' | 'MEMBER';
   status: string;
@@ -35,8 +38,33 @@ export interface MyOrgMembership {
     slug: string;
     logo?: string | null;
     primaryColor?: string | null;
+    status?: OrgStatus;
   };
 }
+
+export interface OrgSetup {
+  id: string;
+  name: string;
+  slug: string;
+  kind: string;
+  status: OrgStatus;
+  reviewNote: string | null;
+  setupSubmittedAt: string | null;
+  profile: { description: string | null; logo: string | null; website: string | null };
+  contact: {
+    region: string | null;
+    city: string | null;
+    address: string | null;
+    contactEmail: string | null;
+    contactPhone: string | null;
+    registrationNumber: string | null;
+  };
+  team: { memberCount: number; pendingInvites: number };
+  /** Human-readable fields still needed before submitting. */
+  missing: string[];
+}
+
+export type OrgSetupUpdate = Partial<OrgSetup['profile'] & OrgSetup['contact']>;
 
 export interface OrgEvent {
   id: string;
@@ -151,6 +179,7 @@ export const orgKeys = {
   communities: (slug: string) => ['org', slug, 'communities'] as const,
   events: (slug: string) => ['org', slug, 'events'] as const,
   activity: (slug: string) => ['org', slug, 'activity'] as const,
+  setup: (slug: string) => ['org', slug, 'setup'] as const,
   /** Not per-org: GET /facilities returns every site the caller staffs. */
   myFacilities: () => ['facilities', 'mine'] as const,
 };
@@ -618,8 +647,10 @@ export async function getMyInvitations(): Promise<OrgInvitation[]> {
   return data;
 }
 
-export async function acceptInvitation(token: string): Promise<void> {
-  await apiClient.post('/organizations/invitations/accept', { token });
+/** `nextPath` is set when the user should go somewhere specific (a founding admin → setup). */
+export async function acceptInvitation(token: string): Promise<{ nextPath: string | null }> {
+  const { data } = await apiClient.post<{ nextPath?: string | null }>('/organizations/invitations/accept', { token });
+  return { nextPath: data?.nextPath ?? null };
 }
 
 export async function declineInvitation(token: string): Promise<void> {
@@ -802,5 +833,23 @@ export interface OrgFacility {
 /** Facilities the current user staffs. Filter by organizationId for a given org's sites. */
 export async function getMyFacilities(): Promise<OrgFacility[]> {
   const { data } = await apiClient.get<OrgFacility[]>('/facilities');
+  return data;
+}
+
+// ─── Setup wizard ───────────────────────────────────────────────
+
+export async function getOrgSetup(slug: string): Promise<OrgSetup> {
+  const { data } = await apiClient.get<OrgSetup>(`/organizations/${slug}/setup`);
+  return data;
+}
+
+export async function updateOrgSetup(slug: string, payload: OrgSetupUpdate): Promise<OrgSetup> {
+  const { logo: _logo, ...body } = payload;
+  const { data } = await apiClient.patch<OrgSetup>(`/organizations/${slug}/setup`, body);
+  return data;
+}
+
+export async function submitOrgSetup(slug: string): Promise<OrgSetup> {
+  const { data } = await apiClient.post<OrgSetup>(`/organizations/${slug}/setup/submit`);
   return data;
 }

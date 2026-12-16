@@ -730,6 +730,8 @@ export class OrganizationsService {
             token: inv.token,
             email: inv.email,
             role: inv.role,
+            // The web list keeps status === 'PENDING'; without it every invitation was hidden.
+            status: inv.status,
             organization: inv.organization,
             invitedBy: inv.invitedBy,
             expiresAt: inv.expiresAt,

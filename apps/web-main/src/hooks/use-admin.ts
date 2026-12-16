@@ -163,10 +163,22 @@ export function useOrganizations() {
 export function useCreateOrganization() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload: { name: string; description?: string }) =>
-      adminApi.createOrganization(payload),
+    mutationFn: adminApi.createOrganization,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'organizations'] }),
   });
+}
+
+export function useReviewOrganization() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...payload }: { id: string; action: adminApi.OrgReviewAction; note?: string }) =>
+      adminApi.reviewOrganization(id, payload),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'organizations'] }),
+  });
+}
+
+export function useResendOrganizationInvite() {
+  return useMutation({ mutationFn: adminApi.resendOrganizationInvite });
 }
 
 // ─── Clinics ─────────────────────────────────────────────────────

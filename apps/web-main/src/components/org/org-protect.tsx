@@ -2,7 +2,7 @@
 
 import { useRequireAuth } from '@upllyft/api-client';
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 import { getMyOrganizations, myOrganizationsKey } from '@/lib/api/organizations';
 
@@ -20,10 +20,14 @@ interface OrgProtectProps {
  *
  * Shares its query with the "/" redirect for org accounts, so arriving from
  * login reuses the membership list that was just fetched.
+ *
+ * Until a platform admin activates the org, its members only get the setup page
+ * (`/org/<slug>/setup`), which shows the wizard, "in review" or "suspended".
  */
 export function OrgProtect({ slug, children }: OrgProtectProps) {
   const { user, isReady } = useRequireAuth();
   const router = useRouter();
+  const pathname = usePathname();
   const isPlatformAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
 
   const { data: orgs, isError } = useQuery({
@@ -32,15 +36,20 @@ export function OrgProtect({ slug, children }: OrgProtectProps) {
     enabled: isReady && !!user && !isPlatformAdmin,
   });
 
-  const isMember =
-    isPlatformAdmin || orgs?.some((m) => m.organization.slug === slug && m.status === 'ACTIVE');
-  const denied = !isPlatformAdmin && (isError || (orgs !== undefined && !isMember));
+  const membership = orgs?.find((m) => m.organization.slug === slug && m.status === 'ACTIVE');
+  const isMember = isPlatformAdmin || !!membership;
+  const denied = !isPlatformAdmin && (isError || (orgs !== undefined && !membership));
+
+  const setupPath = `/org/${slug}/setup`;
+  const orgStatus = membership?.organization.status ?? 'ACTIVE';
+  const needsSetup = !isPlatformAdmin && !!membership && orgStatus !== 'ACTIVE' && pathname !== setupPath;
 
   useEffect(() => {
     if (denied) router.replace('/');
-  }, [denied, router]);
+    else if (needsSetup) router.replace(setupPath);
+  }, [denied, needsSetup, setupPath, router]);
 
-  if (!isReady || !isMember) {
+  if (!isReady || !isMember || needsSetup) {
     return (
       <DashboardSkeleton />
     );
