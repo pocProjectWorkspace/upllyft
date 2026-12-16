@@ -4,9 +4,15 @@ import { apiClient } from '@upllyft/api-client';
 
 export type ClinicStatus = 'INTAKE' | 'ACTIVE' | 'ON_HOLD' | 'DISCHARGED';
 
+/** "Ahmed Rashid", or just the first name for records created before last names were asked. */
+export function patientFullName(p: { firstName: string; lastName?: string | null }): string {
+  return [p.firstName, p.lastName].filter(Boolean).join(' ');
+}
+
 export interface PatientListItem {
   id: string;
   firstName: string;
+  lastName?: string | null;
   nickname: string | null;
   dateOfBirth: string;
   gender: string;
@@ -47,6 +53,7 @@ export interface PaginatedResponse<T> {
 export interface PatientDetail {
   id: string;
   firstName: string;
+  lastName?: string | null;
   nickname: string | null;
   dateOfBirth: string;
   gender: string;
@@ -761,6 +768,7 @@ export async function getTodaySessions(): Promise<DashboardSession[]> {
 
 export interface CreateWalkinPatientInput {
   firstName: string;
+  lastName: string;
   dateOfBirth: string;
   gender: string;
   guardianName: string;

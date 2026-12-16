@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { X, User, Phone, Mail, Calendar, AlertCircle, Loader2, UserRound } from 'lucide-react';
+import { X, User, Phone, AlertCircle, Loader2, UserRound, ClipboardList } from 'lucide-react';
 import { Button, Input, Label } from '@upllyft/ui';
 import { createWalkinPatient, type CreateWalkinPatientInput } from '@/clinic/lib/admin-api';
 
@@ -24,18 +24,21 @@ const GENDER_OPTIONS = ['Male', 'Female', 'Other'];
 
 const RELATIONSHIP_OPTIONS = ['Mother', 'Father', 'Guardian', 'Grandparent', 'Other'];
 
+const EMPTY_FORM: CreateWalkinPatientInput = {
+    firstName: '',
+    lastName: '',
+    dateOfBirth: '',
+    gender: 'Male',
+    guardianName: '',
+    guardianPhone: '',
+    guardianEmail: '',
+    guardianRelationship: 'Mother',
+    primaryConcern: '',
+    referralSource: 'Walk-in',
+};
+
 export function NewPatientModal({ open, onClose, onSuccess }: NewPatientModalProps) {
-    const [form, setForm] = useState<CreateWalkinPatientInput>({
-        firstName: '',
-        dateOfBirth: '',
-        gender: 'Male',
-        guardianName: '',
-        guardianPhone: '',
-        guardianEmail: '',
-        guardianRelationship: 'Mother',
-        primaryConcern: '',
-        referralSource: 'Walk-in',
-    });
+    const [form, setForm] = useState<CreateWalkinPatientInput>(EMPTY_FORM);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -52,6 +55,7 @@ export function NewPatientModal({ open, onClose, onSuccess }: NewPatientModalPro
     async function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
         if (!form.firstName.trim()) return setError('Child first name is required.');
+        if (!form.lastName.trim()) return setError('Child last name is required.');
         if (!form.dateOfBirth) return setError('Date of birth is required.');
         if (!form.guardianName.trim()) return setError('Guardian name is required.');
         if (!form.guardianPhone.trim()) return setError('Guardian phone is required.');
@@ -59,20 +63,13 @@ export function NewPatientModal({ open, onClose, onSuccess }: NewPatientModalPro
         setLoading(true);
         setError(null);
         try {
-            const patient = await createWalkinPatient(form);
-            onSuccess(patient.id);
-            // Reset form
-            setForm({
-                firstName: '',
-                dateOfBirth: '',
-                gender: 'Male',
-                guardianName: '',
-                guardianPhone: '',
-                guardianEmail: '',
-                guardianRelationship: 'Mother',
-                primaryConcern: '',
-                referralSource: 'Walk-in',
+            const patient = await createWalkinPatient({
+                ...form,
+                firstName: form.firstName.trim(),
+                lastName: form.lastName.trim(),
             });
+            onSuccess(patient.id);
+            setForm(EMPTY_FORM);
         } catch (err: unknown) {
             const msg =
                 err instanceof Error
@@ -137,6 +134,18 @@ export function NewPatientModal({ open, onClose, onSuccess }: NewPatientModalPro
                                 />
                             </div>
                             <div className="space-y-1.5">
+                                <Label htmlFor="lastName" className="text-sm font-medium text-gray-700">
+                                    Last Name <span className="text-red-500">*</span>
+                                </Label>
+                                <Input
+                                    id="lastName"
+                                    placeholder="e.g. Al-Rashid"
+                                    value={form.lastName}
+                                    onChange={(e) => set('lastName', e.target.value)}
+                                    className="rounded-xl border-gray-200 focus:ring-teal-500 focus:border-teal-500"
+                                />
+                            </div>
+                            <div className="space-y-1.5">
                                 <Label htmlFor="dateOfBirth" className="text-sm font-medium text-gray-700">
                                     Date of Birth <span className="text-red-500">*</span>
                                 </Label>
@@ -166,6 +175,19 @@ export function NewPatientModal({ open, onClose, onSuccess }: NewPatientModalPro
                                     ))}
                                 </select>
                             </div>
+                        </div>
+                    </div>
+
+                    {/* Divider */}
+                    <div className="border-t border-gray-100" />
+
+                    {/* Visit Section */}
+                    <div>
+                        <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                            <ClipboardList className="w-4 h-4 text-teal-600" />
+                            Visit Details
+                        </h3>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1.5">
                                 <Label htmlFor="referralSource" className="text-sm font-medium text-gray-700">
                                     Referral Source

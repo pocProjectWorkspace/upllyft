@@ -7,7 +7,7 @@ import { PatientStatusBadge } from '@/clinic/components/patient-status-badge';
 import { AssignTherapistModal } from '@/clinic/components/assign-therapist-modal';
 import { NewPatientModal } from '@/clinic/components/new-patient-modal';
 import { Avatar } from '@upllyft/ui';
-import { getPatients, getTherapists } from '@/clinic/lib/admin-api';
+import { getPatients, getTherapists, patientFullName } from '@/clinic/lib/admin-api';
 import { clinicKeys } from '@/clinic/lib/query-keys';
 import {
   Search,
@@ -306,7 +306,7 @@ export default function PatientsPage() {
                       href={`/clinic/patients/${p.id}`}
                       className="text-base font-semibold text-gray-900 hover:text-teal-700"
                     >
-                      {p.firstName}
+                      {patientFullName(p)}
                     </a>
                     <p className="text-sm text-gray-500">{calculateAge(p.dateOfBirth)} years old</p>
                   </div>
@@ -334,7 +334,7 @@ export default function PatientsPage() {
                   </div>
                 </div>
                 <button
-                  onClick={() => setAssignChild({ id: p.id, name: p.firstName })}
+                  onClick={() => setAssignChild({ id: p.id, name: patientFullName(p) })}
                   className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-teal-600 text-white text-sm font-medium rounded-xl hover:bg-teal-700 transition-colors"
                 >
                   <Plus className="w-4 h-4" />
@@ -378,10 +378,10 @@ export default function PatientsPage() {
                     <tr key={p.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="px-5 py-3.5">
                         <a href={`/clinic/patients/${p.id}`} className="flex items-center gap-3 group">
-                          <Avatar name={p.firstName} size="sm" />
+                          <Avatar name={patientFullName(p)} size="sm" />
                           <div>
                             <p className="text-sm font-medium text-gray-900 group-hover:text-teal-700">
-                              {p.firstName}
+                              {patientFullName(p)}
                             </p>
                             {p.conditions.length > 0 && (
                               <p className="text-xs text-gray-500 truncate max-w-[180px]">
@@ -432,7 +432,7 @@ export default function PatientsPage() {
                           </a>
                           {!p.assignedTherapist && (
                             <button
-                              onClick={() => setAssignChild({ id: p.id, name: p.firstName })}
+                              onClick={() => setAssignChild({ id: p.id, name: patientFullName(p) })}
                               className="px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 rounded-lg transition-colors"
                             >
                               Assign

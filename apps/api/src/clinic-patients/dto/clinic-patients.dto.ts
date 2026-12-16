@@ -73,6 +73,11 @@ export class CreateWalkinPatientDto {
   @IsString()
   firstName: string;
 
+  // Optional so older clients keep working; the walk-in form requires it.
+  @IsOptional()
+  @IsString()
+  lastName?: string;
+
   @IsString()
   dateOfBirth: string; // ISO date string
 

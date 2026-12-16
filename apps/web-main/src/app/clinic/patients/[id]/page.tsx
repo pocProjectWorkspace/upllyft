@@ -12,6 +12,7 @@ import {
   getPatientDetail,
   updatePatientStatus,
   getPatientOutcomeDetail,
+  patientFullName,
   type PatientDetail,
   type PatientOutcomeDetail,
 } from '@/clinic/lib/admin-api';
@@ -186,10 +187,10 @@ export default function PatientDetailPage() {
         {/* Patient Header */}
         <div className="bg-white rounded-2xl border border-gray-100 p-6">
           <div className="flex flex-col sm:flex-row sm:items-start gap-4">
-            <Avatar name={patient.firstName} size="lg" />
+            <Avatar name={patientFullName(patient)} size="lg" />
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-3 mb-1">
-                <h1 className="text-2xl font-bold text-gray-900">{patient.firstName}</h1>
+                <h1 className="text-2xl font-bold text-gray-900">{patientFullName(patient)}</h1>
                 {patient.nickname && (
                   <span className="text-sm text-gray-500">({patient.nickname})</span>
                 )}
@@ -264,7 +265,7 @@ export default function PatientDetailPage() {
         {patient.parent && (
           <ConsentPanel
             patientId={patient.parent.id}
-            childName={patient.firstName}
+            childName={patientFullName(patient)}
             parentName={patient.parent.name}
             parentEmail={patient.parent.email}
             intakeId={patient.id}
@@ -312,7 +313,7 @@ export default function PatientDetailPage() {
 
       <AssignTherapistModal
         childId={patient.id}
-        childName={patient.firstName}
+        childName={patientFullName(patient)}
         open={assignOpen}
         onClose={() => setAssignOpen(false)}
         onAssigned={fetchPatient}
