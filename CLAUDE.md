@@ -120,6 +120,7 @@ E2E fixtures (`test/helpers/fixtures.ts`) namespace every row to a per-run tag o
 - **Body limits** are 1 MB globally; `/api/crisis` and `/api/admin` keep 10 MB via prefix-scoped parsers mounted first in `main.ts`.
 - **Feed personalisation is read-only on GET** and batched. `feed-algorithm.service.spec.ts` pins ≤ 9 Prisma calls for 30 candidates and no writes; keep it green when touching `feeds/`.
 - Uploads go to Supabase via `StorageService`: avatars to the public `avatars` bucket, verification documents to the private `credentials` bucket with one-hour signed URLs on read. Legacy `/uploads/...` rows are returned unchanged.
+- Worksheet files (PDFs, previews, generated images) live in the private `worksheet-pdfs` / `worksheet-images` buckets. Their columns store a `<bucket>/<path>` reference, never a URL; `SignWorksheetFilesInterceptor` (`src/worksheets/worksheet-files.ts`, on the worksheets and my-library controllers) swaps references for one-hour signed URLs in responses. Never call `getPublicUrl` on a private bucket: it returns a link that answers "Bucket not found".
 - Hot-path composite indexes were added by hand and `CONCURRENTLY` on the shared DB, then recorded as migration files (`20260920120000_*`, `20260921090000_*`). Follow the same pattern for new indexes.
 
 ### Tenancy (read `docs/tenancy-and-multi-setting-model.md` before touching children/facilities)

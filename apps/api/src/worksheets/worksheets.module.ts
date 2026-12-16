@@ -19,6 +19,7 @@ import { WorksheetRecommendationService } from './worksheet-recommendation.servi
 import { WorksheetVersionService } from './worksheet-version.service';
 import { WorksheetContributorService } from './worksheet-contributor.service';
 import { WorksheetAccessGuard } from './guards/worksheet-access.guard';
+import { SignWorksheetFilesInterceptor, WorksheetFilesService } from './worksheet-files';
 
 @Module({
   imports: [PrismaModule, ConfigModule, AiModule, EventEmitterModule],
@@ -39,8 +40,12 @@ import { WorksheetAccessGuard } from './guards/worksheet-access.guard';
     WorksheetVersionService,
     WorksheetContributorService,
     WorksheetAccessGuard,
+    WorksheetFilesService,
+    SignWorksheetFilesInterceptor,
   ],
   exports: [
+    WorksheetFilesService,
+    SignWorksheetFilesInterceptor,
     WorksheetsService,
     WorksheetAssignmentService,
     WorksheetCommunityService,

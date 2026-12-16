@@ -11,7 +11,9 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Pinned: on ubuntu-26.04 (ubuntu-latest since Nov 2026) canvas's prebuilt binary is not
+    # used and the source build fails for lack of pixman/cairo dev packages.
+    runs-on: ubuntu-24.04
     env:
       # prisma generate reads the datasource block; it does not connect, but the
       # env var must resolve. A dummy value is fine for generate/type-check/build.

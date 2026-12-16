@@ -92,6 +92,26 @@ export class StorageService {
     return data.signedUrl;
   }
 
+  /**
+   * Time-limited URLs for many objects in one private bucket, in one request. Paths that
+   * could not be signed (missing object, bad path) are left out of the map.
+   */
+  async signedUrls(bucket: string, paths: string[], expiresInSeconds = 3600): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    if (!paths.length) return out;
+    const { data, error } = await this.client.storage
+      .from(bucket)
+      .createSignedUrls(paths, expiresInSeconds);
+    if (error) {
+      this.logger.warn(`Signed URLs for ${bucket} failed: ${error.message}`);
+      return out;
+    }
+    for (const row of data ?? []) {
+      if (row.path && row.signedUrl && !row.error) out.set(row.path, row.signedUrl);
+    }
+    return out;
+  }
+
   /** True when a stored value is a storage path rather than an absolute or legacy URL. */
   static isStoragePath(value: string | null | undefined): value is string {
     return !!value && !value.startsWith('/') && !/^https?:\/\//i.test(value);
