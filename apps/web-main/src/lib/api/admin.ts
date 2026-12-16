@@ -124,13 +124,33 @@ export interface AnalyticsData {
   topCategories: { category: string; posts: number }[];
 }
 
+/** INVITED → SETTING_UP → IN_REVIEW → ACTIVE, plus SUSPENDED. */
+export type OrgStatus = 'INVITED' | 'SETTING_UP' | 'IN_REVIEW' | 'ACTIVE' | 'SUSPENDED';
+export type OrgKind = 'CLINIC_GROUP' | 'NURSERY_GROUP' | 'SCHOOL_GROUP' | 'NGO' | 'PLATFORM';
+export type OrgReviewAction = 'ACTIVATE' | 'SEND_BACK' | 'SUSPEND' | 'REACTIVATE';
+
 export interface Organization {
   id: string;
   name: string;
   slug: string;
   description?: string;
-  isVerified: boolean;
+  kind?: OrgKind;
+  status?: OrgStatus;
+  reviewNote?: string | null;
+  setupSubmittedAt?: string | null;
+  activatedAt?: string | null;
+  region?: string | null;
+  city?: string | null;
+  address?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  registrationNumber?: string | null;
+  website?: string | null;
+  createdAt?: string;
+  /** Only ACTIVE members are counted. */
   _count?: { members: number };
+  admin?: { id: string; name: string | null; email: string } | null;
+  pendingAdminInvite?: { email: string; name: string | null; expiresAt: string } | null;
 }
 
 export interface Clinic {
@@ -343,11 +363,28 @@ export async function getOrganizations(): Promise<Organization[]> {
   return data;
 }
 
+/** Creates the org at INVITED and emails `adminEmail` an admin invitation. */
 export async function createOrganization(payload: {
   name: string;
   description?: string;
+  kind?: OrgKind;
+  adminEmail: string;
+  adminName?: string;
 }): Promise<Organization> {
   const { data } = await apiClient.post<Organization>('/organizations', payload);
+  return data;
+}
+
+export async function reviewOrganization(
+  id: string,
+  payload: { action: OrgReviewAction; note?: string },
+): Promise<Organization> {
+  const { data } = await apiClient.post<Organization>(`/organizations/admin/${id}/review`, payload);
+  return data;
+}
+
+export async function resendOrganizationInvite(id: string): Promise<{ email: string }> {
+  const { data } = await apiClient.post<{ email: string }>(`/organizations/admin/${id}/resend-invite`);
   return data;
 }
 

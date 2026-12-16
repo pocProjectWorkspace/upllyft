@@ -1535,8 +1535,33 @@ model Organization {
   libraryResources         LibraryResource[]             @relation("OrgLibraryResources")
   targetedLibraryResources LibraryResourceOrganization[] @relation("OrgTargetedLibraryResources")
 
+  // --- Onboarding journey ---
+  // Orgs a platform admin creates go INVITED → SETTING_UP → IN_REVIEW → ACTIVE.
+  // Everything else (therapist practices, self-serve facilities, existing rows) is
+  // ACTIVE from the start, which is why that is the default.
+  status           OrgLifecycleStatus @default(ACTIVE)
+  setupSubmittedAt DateTime?
+  activatedAt      DateTime?
+  activatedById    String?
+  reviewNote       String?
+  // Contact details collected in setup, shown to the reviewer.
+  contactEmail       String?
+  contactPhone       String?
+  address            String?
+  city               String?
+  registrationNumber String?
+
   @@index([slug])
   @@index([kind])
+  @@index([status])
+}
+
+enum OrgLifecycleStatus {
+  INVITED
+  SETTING_UP
+  IN_REVIEW
+  ACTIVE
+  SUSPENDED
 }
 
 /// Org-scoped documents/resources uploaded by an org admin (Resources feature).

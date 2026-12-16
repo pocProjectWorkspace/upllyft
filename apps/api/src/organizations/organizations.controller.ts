@@ -9,27 +9,45 @@ import { Roles } from '../auth/decorators/roles.decorators';
 import { Role } from '@prisma/client';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { InviteMemberDto } from './dto/invite-member.dto';
-import { CreateOrganizationDto } from './dto/create-organization.dto';
+import { AdminCreateOrganizationDto, ReviewOrganizationDto, UpdateOrgSetupDto } from './dto/org-lifecycle.dto';
+import { OrgLifecycleService } from './org-lifecycle.service';
 
 @Controller('organizations')
 export class OrganizationsController {
-    constructor(private readonly organizationsService: OrganizationsService) { }
+    constructor(
+        private readonly organizationsService: OrganizationsService,
+        private readonly lifecycle: OrgLifecycleService,
+    ) { }
 
     // Platform console only (SUPERADMIN passes RolesGuard too). Therapists, nurseries and
     // schools get their organisation through /clinic/practice and /facilities instead.
+    // Creates the org at INVITED and invites its admin; the platform admin is not added.
     @Post()
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles(Role.ADMIN)
-    create(@Body() createOrgDto: CreateOrganizationDto, @Request() req: any) {
-        const userId = req.user.id;
-        return this.organizationsService.create({ ...createOrgDto, userId });
+    create(@Body() dto: AdminCreateOrganizationDto, @Request() req: any) {
+        return this.lifecycle.createWithAdmin(dto, req.user.id);
     }
 
     @Get()
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles(Role.ADMIN)
     findAll() {
-        return this.organizationsService.findAll();
+        return this.lifecycle.adminList();
+    }
+
+    @Post('admin/:id/review')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
+    review(@Param('id') id: string, @Body() dto: ReviewOrganizationDto, @Request() req: any) {
+        return this.lifecycle.review(id, dto.action, dto.note, req.user.id);
+    }
+
+    @Post('admin/:id/resend-invite')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
+    resendAdminInvite(@Param('id') id: string, @Request() req: any) {
+        return this.lifecycle.resendAdminInvite(id, req.user.id);
     }
 
     // Must stay above @Get(':slug') — otherwise 'my' is captured as a slug.
@@ -60,6 +78,25 @@ export class OrganizationsController {
     @UseGuards(JwtAuthGuard)
     declineInvitation(@Body('token') token: string, @Request() req: any) {
         return this.organizationsService.declineInvitation(token, req.user.email);
+    }
+
+    // ─── Setup wizard (org admins, any status) ─────────────────
+    @Get(':slug/setup')
+    @UseGuards(JwtAuthGuard)
+    getSetup(@Param('slug') slug: string, @Request() req: any) {
+        return this.lifecycle.getSetup(slug, req.user.id);
+    }
+
+    @Patch(':slug/setup')
+    @UseGuards(JwtAuthGuard)
+    updateSetup(@Param('slug') slug: string, @Body() dto: UpdateOrgSetupDto, @Request() req: any) {
+        return this.lifecycle.updateSetup(slug, req.user.id, dto);
+    }
+
+    @Post(':slug/setup/submit')
+    @UseGuards(JwtAuthGuard)
+    submitSetup(@Param('slug') slug: string, @Request() req: any) {
+        return this.lifecycle.submitSetup(slug, req.user.id);
     }
 
     @Get(':slug')

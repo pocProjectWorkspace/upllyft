@@ -124,6 +124,17 @@ export default function OrgLayout({ children }: { children: ReactNode }) {
 
   const items = navItems(slug);
 
+  // Setup runs before the org is live: no workspace navigation to pages it can't use yet.
+  if (pathname === `/org/${slug}/setup`) {
+    return (
+      <OrgProtect slug={slug}>
+        <div className="min-h-screen bg-gray-50/50" style={orgThemeVars(org)}>
+          {children}
+        </div>
+      </OrgProtect>
+    );
+  }
+
   return (
     <OrgProtect slug={slug}>
       <div className="min-h-screen flex bg-gray-50/50" style={orgThemeVars(org)}>

@@ -48,13 +48,14 @@ export default function InvitationsPage() {
   const handleAccept = async (token: string) => {
     try {
       setIsProcessing((prev) => ({ ...prev, [token]: true }));
-      await acceptInvitation(token);
+      const { nextPath } = await acceptInvitation(token);
       toast({
         title: 'Success',
-        description: 'You have successfully joined the organization.',
+        description: nextPath
+          ? 'You’re the admin — let’s set up your organisation.'
+          : 'You have successfully joined the organization.',
       });
-      // Optionally reload auth user to update roles/org contexts, then redirect/reload
-      router.push('/');
+      router.push(nextPath ?? '/');
     } catch (error: any) {
       console.error('Failed to accept invitation:', error);
       toast({

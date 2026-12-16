@@ -150,6 +150,8 @@ export class FacilitiesService {
           name: dto.name,
           slug: orgSlug,
           kind: ORG_KIND_FOR[dto.type],
+          // Platform-onboarded: the admin completes setup, then a platform admin activates.
+          status: 'SETTING_UP',
           members: {
             create: { userId: admin.id, role: 'ADMIN', status: 'ACTIVE', joinedAt: new Date() },
           },
