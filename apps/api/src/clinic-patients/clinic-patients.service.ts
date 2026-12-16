@@ -51,6 +51,7 @@ export class ClinicPatientsService {
     if (search) {
       where.OR = [
         { firstName: { contains: search, mode: 'insensitive' } },
+        { lastName: { contains: search, mode: 'insensitive' } },
         { nickname: { contains: search, mode: 'insensitive' } },
         {
           profile: {
@@ -173,6 +174,7 @@ export class ClinicPatientsService {
       return {
         id: child.id,
         firstName: child.firstName,
+        lastName: child.lastName,
         nickname: child.nickname,
         dateOfBirth: child.dateOfBirth,
         gender: child.gender,
@@ -316,6 +318,7 @@ export class ClinicPatientsService {
     return {
       id: child.id,
       firstName: child.firstName,
+      lastName: child.lastName,
       nickname: child.nickname,
       dateOfBirth: child.dateOfBirth,
       gender: child.gender,
@@ -672,6 +675,7 @@ export class ClinicPatientsService {
     const { childId, rawToken } = await this.prisma.$transaction(async tx => {
       const { childId } = await this.claims.createPlaceholderChild(tx, {
         firstName: dto.firstName,
+        lastName: dto.lastName,
         dateOfBirth: new Date(dto.dateOfBirth),
         gender: dto.gender,
         guardian,
@@ -738,6 +742,7 @@ export class ClinicPatientsService {
     return {
       id: created.id,
       firstName: created.firstName,
+      lastName: created.lastName,
       dateOfBirth: created.dateOfBirth,
       gender: created.gender,
       clinicStatus: created.clinicStatus,

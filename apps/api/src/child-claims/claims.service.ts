@@ -122,6 +122,7 @@ export class ClaimsService {
     tx: Prisma.TransactionClient,
     input: {
       firstName: string;
+      lastName?: string | null;
       dateOfBirth: Date;
       gender: string;
       guardian: GuardianDetails;
@@ -155,6 +156,7 @@ export class ClaimsService {
       data: {
         profileId: shadowProfile.id,
         firstName: input.firstName,
+        lastName: input.lastName?.trim() || null,
         dateOfBirth: input.dateOfBirth,
         gender: input.gender,
         referralSource: input.referralSource ?? null,
