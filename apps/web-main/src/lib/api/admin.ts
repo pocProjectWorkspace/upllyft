@@ -312,8 +312,11 @@ export async function getVerificationQueue(params?: {
 }
 
 export async function getVerificationStats(): Promise<VerificationStats> {
-  const { data } = await apiClient.get<VerificationStats>('/verification/statistics');
-  return data;
+  // The API answers { stats: {...}, recentActivity }, with verificationRate as a "12.3" string.
+  const { data } = await apiClient.get<{
+    stats: Omit<VerificationStats, 'verificationRate'> & { verificationRate: string | number };
+  }>('/verification/statistics');
+  return { ...data.stats, verificationRate: Number(data.stats.verificationRate) || 0 };
 }
 
 export async function verifyUser(
