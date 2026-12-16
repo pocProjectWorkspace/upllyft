@@ -257,7 +257,7 @@ function SearchContent() {
               <div className="space-y-4">
                 {results.map((result) => (
                   <Card key={result.id} className="p-5 hover:shadow-md transition-shadow">
-                    <a href={`/posts/${result.id}`} className="block">
+                    <a href={`/community/posts/${result.id}`} className="block">
                       <div className="flex items-start gap-3">
                         <Avatar name={result.author.name} src={result.author.image || undefined} size="sm" />
                         <div className="flex-1 min-w-0">

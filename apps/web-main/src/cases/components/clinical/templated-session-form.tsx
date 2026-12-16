@@ -130,7 +130,7 @@ export function TemplatedSessionForm({ caseId, sessionId, initialData }: Props) 
     const created = await createSession.mutateAsync({ caseId, data: payload() });
     const newId = (created as any).id;
     setCreatedId(newId);
-    window.history.replaceState(null, '', `/${caseId}/sessions/${newId}/edit`);
+    window.history.replaceState(null, '', `/cases/${caseId}/sessions/${newId}/edit`);
   };
 
   const handleSign = async () => {
