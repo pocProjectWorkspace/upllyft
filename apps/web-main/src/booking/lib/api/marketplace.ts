@@ -558,20 +558,28 @@ export async function getTherapistRatingStats(therapistId: string): Promise<Rati
 // Payments (Stripe Connect)
 export async function getStripeAccountStatus(): Promise<StripeAccountStatus> {
   try {
-    const res = await apiClient.get('/marketplace/payments/stripe/status');
-    return res.data;
+    const { data } = await apiClient.get<{ connected: boolean; onboardingComplete?: boolean; stripeAccountId?: string }>(
+      '/marketplace/therapists/me/stripe/status',
+    );
+    return {
+      hasAccount: data.connected,
+      accountId: data.stripeAccountId,
+      chargesEnabled: !!data.onboardingComplete,
+      payoutsEnabled: !!data.onboardingComplete,
+      detailsSubmitted: !!data.onboardingComplete,
+    };
   } catch {
     return { hasAccount: false };
   }
 }
 
 export async function createStripeOnboardingLink(): Promise<{ url: string }> {
-  const res = await apiClient.post('/marketplace/payments/stripe/onboarding');
+  const res = await apiClient.post('/marketplace/therapists/me/stripe/onboard');
   return res.data;
 }
 
 export async function getStripeDashboardLink(): Promise<{ url: string }> {
-  const res = await apiClient.get('/marketplace/payments/stripe/dashboard');
+  const res = await apiClient.get('/marketplace/therapists/me/stripe/dashboard');
   return res.data;
 }
 

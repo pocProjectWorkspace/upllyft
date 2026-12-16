@@ -102,7 +102,7 @@ export function useCreateAnswer(questionId: string) {
 
 export function useVoteAnswer() {
   return useMutation({
-    mutationFn: ({ answerId, vote }: { answerId: string; vote: 'up' | 'down' | null }) => voteAnswer(answerId, vote),
+    mutationFn: ({ answerId, vote }: { answerId: string; vote: 'up' | 'down' }) => voteAnswer(answerId, vote),
   });
 }
 

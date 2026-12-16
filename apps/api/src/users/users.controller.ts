@@ -197,6 +197,19 @@ export class UsersController {
     await this.usersService.unfollowUser(req.user.id, targetUserId);
   }
 
+  // Social panel on the profile page. 'me' must be declared before ':id'.
+  @Get('me/social')
+  @UseGuards(JwtAuthGuard)
+  async getMySocialProfile(@Request() req: any) {
+    return this.usersService.getSocialProfile(req.user.id);
+  }
+
+  @Get(':id/social')
+  @UseGuards(JwtAuthGuard)
+  async getUserSocialProfile(@Param('id') userId: string) {
+    return this.usersService.getSocialProfile(userId);
+  }
+
   // Get user's followers
   @Get(':id/followers')
   async getFollowers(

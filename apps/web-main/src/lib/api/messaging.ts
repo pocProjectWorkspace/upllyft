@@ -49,14 +49,14 @@ export interface MessagesResponse {
 // ── API Functions ──
 
 export async function getConversations(): Promise<ConversationListItem[]> {
-  const { data } = await apiClient.get('/api/messaging/conversations');
+  const { data } = await apiClient.get('/messaging/conversations');
   return data;
 }
 
 export async function createOrGetConversation(
   recipientId: string,
 ): Promise<{ conversationId: string; isNew: boolean }> {
-  const { data } = await apiClient.post('/api/messaging/conversations', {
+  const { data } = await apiClient.post('/messaging/conversations', {
     recipientId,
   });
   return data;
@@ -68,7 +68,7 @@ export async function getMessages(
   limit = 30,
 ): Promise<MessagesResponse> {
   const { data } = await apiClient.get(
-    `/api/messaging/conversations/${conversationId}/messages`,
+    `/messaging/conversations/${conversationId}/messages`,
     { params: { page, limit } },
   );
   return data;
@@ -79,7 +79,7 @@ export async function sendMessage(
   body: string,
 ): Promise<Message> {
   const { data } = await apiClient.post(
-    `/api/messaging/conversations/${conversationId}/messages`,
+    `/messaging/conversations/${conversationId}/messages`,
     { body },
   );
   return data;
@@ -89,7 +89,7 @@ export async function markAsRead(
   conversationId: string,
 ): Promise<{ markedCount: number }> {
   const { data } = await apiClient.patch(
-    `/api/messaging/conversations/${conversationId}/read`,
+    `/messaging/conversations/${conversationId}/read`,
   );
   return data;
 }

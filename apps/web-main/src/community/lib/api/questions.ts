@@ -138,21 +138,22 @@ export async function getQuestionsStats(): Promise<QuestionsStats> {
 }
 
 export async function getAnswers(questionId: string, sort?: 'best' | 'recent' | 'oldest'): Promise<Answer[]> {
-  const { data } = await apiClient.get(`/questions/${questionId}/answers`, { params: { sort } });
-  return data;
+  const { data } = await apiClient.get<{ answers: Answer[] }>(`/answers/question/${questionId}`, { params: { sort } });
+  return data.answers ?? [];
 }
 
 export async function createAnswer(questionId: string, content: string): Promise<Answer> {
-  const { data } = await apiClient.post(`/questions/${questionId}/answers`, { content });
+  const { data } = await apiClient.post('/answers', { questionId, content });
   return data;
 }
 
-export async function voteAnswer(answerId: string, vote: 'up' | 'down' | null): Promise<void> {
-  await apiClient.post(`/answers/${answerId}/vote`, { vote });
+/** `vote` is the button pressed; pressing your current vote again removes it (server toggles). */
+export async function voteAnswer(answerId: string, vote: 'up' | 'down'): Promise<void> {
+  await apiClient.post(`/answers/${answerId}/vote`, { value: vote === 'up' ? 1 : -1 });
 }
 
 export async function acceptAnswer(questionId: string, answerId: string): Promise<void> {
-  await apiClient.post(`/questions/${questionId}/accept/${answerId}`);
+  await apiClient.post('/answers/accept', { answerId });
 }
 
 export async function getFollowedQuestions(page = 1, limit = 20): Promise<QuestionsResponse> {

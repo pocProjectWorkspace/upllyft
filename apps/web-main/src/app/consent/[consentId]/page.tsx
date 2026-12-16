@@ -21,7 +21,7 @@ export default function ConsentSignPage() {
     const fetchSigningUrl = async () => {
       try {
         const { data } = await apiClient.get(
-          `/api/consent/sign/${consentId}`,
+          `/consent/sign/${consentId}`,
         );
 
         if (data.alreadySigned) {

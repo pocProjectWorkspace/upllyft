@@ -38,7 +38,7 @@ function BillingContent() {
 
   async function handleSubscribe() {
     try {
-      const { data } = await apiClient.post('/billing/checkout');
+      const { data } = await apiClient.post('/billing/subscribe');
       if (data.url) window.location.href = data.url;
     } catch {
       // handle error

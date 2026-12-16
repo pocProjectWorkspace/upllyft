@@ -167,7 +167,7 @@ export async function deleteComment(commentId: string): Promise<void> {
 }
 
 export async function voteComment(commentId: string, vote: 'up' | 'down' | null): Promise<void> {
-  await apiClient.post(`/comments/${commentId}/vote`, { vote });
+  await apiClient.post('/votes', { targetId: commentId, targetType: 'comment', value: vote === 'up' ? 1 : vote === 'down' ? -1 : 0 });
 }
 
 export async function getTrendingPosts(limit = 5): Promise<Post[]> {

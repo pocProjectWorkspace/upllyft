@@ -865,7 +865,13 @@ export class AdminService {
 
   // ── PDPL: Right to Access — Data Export ───────────────────────────
 
-  async exportUserData(userId: string, adminId: string) {
+  /**
+   * Everything held about a user (PDPL data-access request). `actorId` is who asked: an
+   * admin from the console, or the user themselves via GET /users/me/data. A self-export
+   * leaves out clinicians' unsigned draft notes (`rawNotes`).
+   */
+  async exportUserData(userId: string, adminId: string, opts: { includeDraftNotes?: boolean } = {}) {
+    const includeDraftNotes = opts.includeDraftNotes ?? true;
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -929,7 +935,7 @@ export class AdminService {
           sessionType: true,
           attendanceStatus: true,
           noteStatus: true,
-          rawNotes: true,
+          rawNotes: includeDraftNotes,
           structuredNotes: true,
           createdAt: true,
         },
@@ -978,7 +984,7 @@ export class AdminService {
       resourceType: 'User',
       resourceId: userId,
       action: 'EXPORT',
-      metadata: { reason: 'PDPL data access request' },
+      metadata: { reason: 'PDPL data access request', self: adminId === userId },
     });
 
     return {

@@ -267,6 +267,20 @@ export class TherapistProfileController {
     }
 
     /**
+     * Therapist: Remove an availability exception (leave / blocked time)
+     */
+    @Delete('me/availability/exceptions/:id')
+    async deleteException(@Param('id') exceptionId: string, @Req() req: any) {
+        const therapistProfile = await this.prisma.therapistProfile.findFirst({
+            where: { userId: req.user.id },
+        });
+        if (!therapistProfile) {
+            throw new NotFoundException('Only therapists can remove exceptions');
+        }
+        return this.availabilityService.deleteAvailabilityException(exceptionId, therapistProfile.id);
+    }
+
+    /**
      * Therapist: Delete availability
      */
     @Delete('me/availability/:id')

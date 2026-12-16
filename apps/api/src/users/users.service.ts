@@ -170,6 +170,48 @@ export class UsersService {
     };
   }
 
+  /**
+   * The profile page's social panel in one call: badges, trust score, contribution counts
+   * and recent posts. Following isn't migrated yet, so its counts are 0 (as getFollowers).
+   */
+  async getSocialProfile(userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { trustScore: true } });
+    if (!user) throw new NotFoundException('User not found');
+
+    const [contributions, badges, recent, upvotes] = await Promise.all([
+      this.getUserContributions(userId),
+      this.getUserBadges(userId),
+      this.getUserActivity(userId, 1, 10),
+      this.prisma.post.aggregate({ where: { authorId: userId, isPublished: true }, _sum: { upvotes: true } }),
+    ]);
+
+    return {
+      isFollowing: false,
+      followerCount: 0,
+      followingCount: 0,
+      trustScore: user.trustScore,
+      badges,
+      contributionStats: {
+        posts: contributions.posts ?? 0,
+        questionsAnswered: contributions.answers ?? 0,
+        resourcesShared: contributions.resources ?? 0,
+        upvotesReceived: upvotes._sum.upvotes ?? 0,
+        followers: 0,
+        following: 0,
+      },
+      recentActivity: recent.map((p) => ({
+        id: p.id,
+        type: 'post' as const,
+        title: p.title,
+        content: p.content,
+        createdAt: p.createdAt,
+        upvotes: p.upvotes,
+        postId: p.id,
+        postTitle: p.title,
+      })),
+    };
+  }
+
   async getFollowers(userId: string, page: number, limit: number) {
     // Return empty data until Follow model is migrated
     return {
