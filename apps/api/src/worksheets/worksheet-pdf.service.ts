@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
 // removed backend puppeteer import
 import * as fs from 'fs';
 import * as path from 'path';
@@ -16,6 +15,8 @@ import type {
   WeeklyPlanContent,
   DailyRoutineContent,
 } from './worksheet-ai.service';
+import { StorageService } from '../common/storage/storage.service';
+import { WORKSHEET_IMAGE_BUCKET, WORKSHEET_PDF_BUCKET, worksheetFileRef } from './worksheet-files';
 
 interface PdfRenderData {
   title: string;
@@ -42,27 +43,14 @@ const TEMPLATE_MAP: Record<string, { html: string; css: string }> = {
 @Injectable()
 export class WorksheetPdfService {
   private readonly logger = new Logger(WorksheetPdfService.name);
-  private _supabase: SupabaseClient | null = null;
-  private readonly bucketName = 'worksheet-pdfs';
   private readonly templatesDir: string;
   private readonly templateCache = new Map<string, string>();
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly storage: StorageService,
+  ) {
     this.templatesDir = path.join(__dirname, 'templates');
-  }
-
-  private get supabase(): SupabaseClient {
-    if (!this._supabase) {
-      const url = this.configService.get<string>('NEXT_PUBLIC_SUPABASE_URL', '');
-      const key = this.configService.get<string>('SUPABASE_SERVICE_ROLE_KEY', '');
-      if (!url || !key) {
-        throw new Error(
-          'Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.',
-        );
-      }
-      this._supabase = createClient(url, key);
-    }
-    return this._supabase;
   }
 
   private loadTemplate(fileName: string): string {
@@ -896,50 +884,26 @@ export class WorksheetPdfService {
       .replace(/'/g, '&#039;');
   }
 
+  /** Stores the PDF in the private bucket and returns its file reference. */
   private async uploadToSupabase(
     buffer: Buffer,
     fileName: string,
     contentType: string,
   ): Promise<string> {
     const filePath = `generated/${fileName}`;
-
-    const { error } = await this.supabase.storage
-      .from(this.bucketName)
-      .upload(filePath, buffer, {
-        contentType,
-        upsert: false,
-      });
-
-    if (error) {
-      throw new Error(`Supabase PDF upload failed: ${error.message}`);
-    }
-
-    const { data: urlData } = this.supabase.storage
-      .from(this.bucketName)
-      .getPublicUrl(filePath);
-
-    return urlData.publicUrl;
+    await this.storage.uploadPrivate(WORKSHEET_PDF_BUCKET, filePath, buffer, contentType);
+    return worksheetFileRef(WORKSHEET_PDF_BUCKET, filePath);
   }
 
+  /** Stores the preview image privately; '' when the upload fails (a preview is optional). */
   private async uploadPreview(buffer: Buffer, fileName: string): Promise<string> {
     const filePath = `previews/${fileName}`;
-
-    const { error } = await this.supabase.storage
-      .from('worksheet-images')
-      .upload(filePath, buffer, {
-        contentType: 'image/png',
-        upsert: false,
-      });
-
-    if (error) {
+    try {
+      await this.storage.uploadPrivate(WORKSHEET_IMAGE_BUCKET, filePath, buffer, 'image/png');
+    } catch (error) {
       this.logger.warn(`Preview upload failed: ${error.message}`);
       return '';
     }
-
-    const { data: urlData } = this.supabase.storage
-      .from('worksheet-images')
-      .getPublicUrl(filePath);
-
-    return urlData.publicUrl;
+    return worksheetFileRef(WORKSHEET_IMAGE_BUCKET, filePath);
   }
 }

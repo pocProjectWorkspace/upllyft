@@ -1,11 +1,14 @@
-import { Body, Controller, Delete, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Req, UseGuards, UseInterceptors } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { SignWorksheetFilesInterceptor } from '../worksheets/worksheet-files';
 import { MyLibraryService } from './my-library.service';
 
 @ApiTags('my-library')
 @Controller('my-library')
 @UseGuards(JwtAuthGuard)
+// Saved worksheets carry their preview image (thumbnailUrl), stored as a private file reference.
+@UseInterceptors(SignWorksheetFilesInterceptor)
 export class MyLibraryController {
   constructor(private readonly myLibrary: MyLibraryService) {}
 

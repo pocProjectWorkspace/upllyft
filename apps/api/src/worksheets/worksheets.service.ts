@@ -5,6 +5,7 @@ import { WorksheetAiService, AnyWorksheetContent, WorksheetContent } from './wor
 import { WorksheetImageService } from './worksheet-image.service';
 import { WorksheetPdfService } from './worksheet-pdf.service';
 import { WorksheetDataSourcesService, DataSourceResult } from './worksheet-data-sources.service';
+import { WorksheetFilesService } from './worksheet-files';
 import { GenerateWorksheetDto } from './dto/generate-worksheet.dto';
 import { ListWorksheetsDto } from './dto/list-worksheets.dto';
 import { UpdateWorksheetDto } from './dto/update-worksheet.dto';
@@ -20,6 +21,9 @@ import {
   Prisma,
 } from '@prisma/client';
 
+/** Api2Pdf fetches the images while rendering, which takes seconds; a short window is enough. */
+const PDF_RENDER_LINK_TTL_SECONDS = 15 * 60;
+
 @Injectable()
 export class WorksheetsService {
   private readonly logger = new Logger(WorksheetsService.name);
@@ -31,6 +35,7 @@ export class WorksheetsService {
     private readonly pdfService: WorksheetPdfService,
     private readonly dataSourcesService: WorksheetDataSourcesService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly files: WorksheetFilesService,
   ) { }
 
   /**
@@ -204,11 +209,17 @@ export class WorksheetsService {
         await this.prisma.worksheetImage.createMany({ data: imageRecords });
       }
 
+      // Images sit in a private bucket; Api2Pdf fetches them, so hand it short-lived signed URLs.
+      const signedImages = await this.files.sign(
+        [...imageMap.values()].map((image) => image.imageUrl),
+        PDF_RENDER_LINK_TTL_SECONDS,
+      );
       const imagesForPdf = new Map<string, { imageUrl: string; altText: string }>();
       for (const [activityId, image] of imageMap) {
-        if (image.imageUrl) {
+        const url = signedImages.get(image.imageUrl);
+        if (url) {
           imagesForPdf.set(activityId, {
-            imageUrl: image.imageUrl,
+            imageUrl: url,
             altText: image.altText,
           });
         }

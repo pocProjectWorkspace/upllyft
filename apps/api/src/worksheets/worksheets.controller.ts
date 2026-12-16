@@ -9,8 +9,10 @@ import {
   Param,
   Query,
   UseGuards,
+  UseInterceptors,
   Req,
   Res,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -29,6 +31,7 @@ import { WorksheetRecommendationService } from './worksheet-recommendation.servi
 import { WorksheetVersionService } from './worksheet-version.service';
 import { WorksheetContributorService } from './worksheet-contributor.service';
 import { WorksheetAccessGuard } from './guards/worksheet-access.guard';
+import { SignWorksheetFilesInterceptor, WorksheetFilesService } from './worksheet-files';
 import {
   GenerateWorksheetDto,
   UpdateWorksheetDto,
@@ -55,6 +58,7 @@ import {
 
 @Controller('worksheets')
 @UseGuards(JwtAuthGuard, RolesGuard)
+@UseInterceptors(SignWorksheetFilesInterceptor)
 export class WorksheetsController {
   constructor(
     private readonly worksheetsService: WorksheetsService,
@@ -68,6 +72,7 @@ export class WorksheetsController {
     private readonly recommendationService: WorksheetRecommendationService,
     private readonly versionService: WorksheetVersionService,
     private readonly contributorService: WorksheetContributorService,
+    private readonly files: WorksheetFilesService,
   ) {}
 
   // ─── Generation ────────────────────────────────────────────
@@ -504,7 +509,12 @@ export class WorksheetsController {
       return;
     }
 
-    reply.redirect(worksheet.pdfUrl);
+    const pdfUrl = await this.files.resolve(worksheet.pdfUrl);
+    if (!pdfUrl) {
+      throw new ServiceUnavailableException('The PDF is temporarily unavailable. Please try again.');
+    }
+
+    reply.redirect(pdfUrl);
   }
 
   @Put(':id')

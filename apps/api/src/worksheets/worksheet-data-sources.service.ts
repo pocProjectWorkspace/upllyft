@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import Anthropic from '@anthropic-ai/sdk';
 const pdfParse = require('pdf-parse');
 import {
@@ -55,7 +54,6 @@ type ImageMediaType = 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp';
 @Injectable()
 export class WorksheetDataSourcesService {
   private readonly logger = new Logger(WorksheetDataSourcesService.name);
-  private _supabase: SupabaseClient | null = null;
   private readonly anthropic: Anthropic;
   private readonly model: string;
 
@@ -70,20 +68,6 @@ export class WorksheetDataSourcesService {
       'ANTHROPIC_MODEL',
       'claude-sonnet-4-20250514',
     );
-  }
-
-  private get supabase(): SupabaseClient {
-    if (!this._supabase) {
-      const url = this.configService.get<string>('NEXT_PUBLIC_SUPABASE_URL', '');
-      const key = this.configService.get<string>('SUPABASE_SERVICE_ROLE_KEY', '');
-      if (!url || !key) {
-        throw new Error(
-          'Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.',
-        );
-      }
-      this._supabase = createClient(url, key);
-    }
-    return this._supabase;
   }
 
   // ─── Developmental Screening ─────────────────────────────────
@@ -201,31 +185,6 @@ export class WorksheetDataSourcesService {
   }
 
   // ─── Uploaded Report Parsing ───────────────────────────────
-
-  async uploadReport(
-    fileBuffer: Buffer,
-    fileName: string,
-    contentType: string,
-  ): Promise<string> {
-    const filePath = `reports/${Date.now()}-${fileName}`;
-
-    const { error } = await this.supabase.storage
-      .from('worksheet-images') // reuse images bucket for report uploads
-      .upload(filePath, fileBuffer, {
-        contentType,
-        upsert: false,
-      });
-
-    if (error) {
-      throw new Error(`Report upload failed: ${error.message}`);
-    }
-
-    const { data: urlData } = this.supabase.storage
-      .from('worksheet-images')
-      .getPublicUrl(filePath);
-
-    return urlData.publicUrl;
-  }
 
   async parseReport(
     reportUrl: string,

@@ -1,11 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-// Removed OpenAI import
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { v4 as uuid } from 'uuid';
+import { StorageService } from '../common/storage/storage.service';
 import { buildImagePrompt } from './constants/prompts';
+import { WORKSHEET_IMAGE_BUCKET, worksheetFileRef } from './worksheet-files';
 
 export interface GeneratedImage {
+  /** A `worksheet-images/...` file reference (see worksheet-files.ts), or '' on failure. */
   imageUrl: string;
   prompt: string;
   altText: string;
@@ -15,25 +16,12 @@ export interface GeneratedImage {
 export class WorksheetImageService {
   private readonly logger = new Logger(WorksheetImageService.name);
   private readonly falApiKey: string;
-  private _supabase: SupabaseClient | null = null;
-  private readonly bucketName = 'worksheet-images';
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly storage: StorageService,
+  ) {
     this.falApiKey = this.configService.get<string>('FAL_KEY', '');
-  }
-
-  private get supabase(): SupabaseClient {
-    if (!this._supabase) {
-      const url = this.configService.get<string>('NEXT_PUBLIC_SUPABASE_URL', '');
-      const key = this.configService.get<string>('SUPABASE_SERVICE_ROLE_KEY', '');
-      if (!url || !key) {
-        throw new Error(
-          'Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.',
-        );
-      }
-      this._supabase = createClient(url, key);
-    }
-    return this._supabase;
   }
 
   async generateImage(params: {
@@ -137,8 +125,9 @@ export class WorksheetImageService {
     return results;
   }
 
+  /** Copies the generated image into the private bucket and returns its file reference. */
   private async uploadToSupabase(imageUrl: string): Promise<string> {
-    // Download from DALL-E temporary URL
+    // Download from Fal.ai temporary URL
     const response = await fetch(imageUrl);
     if (!response.ok) {
       throw new Error(`Failed to download image: ${response.statusText}`);
@@ -148,21 +137,7 @@ export class WorksheetImageService {
     const fileName = `${uuid()}.png`;
     const filePath = `generated/${fileName}`;
 
-    const { error } = await this.supabase.storage
-      .from(this.bucketName)
-      .upload(filePath, buffer, {
-        contentType: 'image/png',
-        upsert: false,
-      });
-
-    if (error) {
-      throw new Error(`Supabase upload failed: ${error.message}`);
-    }
-
-    const { data: urlData } = this.supabase.storage
-      .from(this.bucketName)
-      .getPublicUrl(filePath);
-
-    return urlData.publicUrl;
+    await this.storage.uploadPrivate(WORKSHEET_IMAGE_BUCKET, filePath, buffer, 'image/png');
+    return worksheetFileRef(WORKSHEET_IMAGE_BUCKET, filePath);
   }
 }
