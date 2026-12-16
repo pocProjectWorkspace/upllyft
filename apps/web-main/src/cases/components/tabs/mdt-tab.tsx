@@ -27,7 +27,7 @@ export function MdtTab({ caseId }: { caseId: string }) {
             variant="outline"
             onClick={() =>
               router.push(
-                `/${caseId}/assessments/new?discipline=MULTIDISCIPLINARY&activity=MDT_REVIEW`,
+                `/cases/${caseId}/assessments/new?discipline=MULTIDISCIPLINARY&activity=MDT_REVIEW`,
               )
             }
           >

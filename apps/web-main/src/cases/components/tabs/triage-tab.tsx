@@ -226,7 +226,7 @@ export function TriageTab({ caseId }: { caseId: string }) {
           Care team assigned and the first step is booked. {childName}&apos;s next step: {apptType.toLowerCase()}.
         </p>
         <button
-          onClick={() => router.push(dest.seg ? `/${caseId}/${dest.seg}` : `/${caseId}`)}
+          onClick={() => router.push(dest.seg ? `/cases/${caseId}/${dest.seg}` : `/cases/${caseId}`)}
           className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-teal-600 text-white text-sm font-semibold hover:bg-teal-700"
         >
           {dest.label} <ArrowRight className="h-4 w-4" />

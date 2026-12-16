@@ -286,7 +286,7 @@ export function SessionNoteForm({ caseId, sessionId, initialData }: SessionNoteF
                 });
               }
               // Update URL to edit mode without full navigation
-              window.history.replaceState(null, '', `/${caseId}/sessions/${newId}/edit`);
+              window.history.replaceState(null, '', `/cases/${caseId}/sessions/${newId}/edit`);
             }
           },
         },

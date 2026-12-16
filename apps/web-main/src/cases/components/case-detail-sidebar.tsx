@@ -82,7 +82,7 @@ export function CaseDetailSidebar({ caseId, caseData }: CaseDetailSidebarProps) 
       <div className="space-y-0.5 mb-4">
         {items.map((item) => {
           const Icon = item.icon;
-          const href = item.segment ? `/${caseId}/${item.segment}` : `/${caseId}`;
+          const href = item.segment ? `/cases/${caseId}/${item.segment}` : `/cases/${caseId}`;
           const isActive = activeSegment === item.segment;
           return (
             <Link

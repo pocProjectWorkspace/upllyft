@@ -30,7 +30,7 @@ export function DischargeTab({ caseId }: { caseId: string }) {
             variant="outline"
             onClick={() =>
               router.push(
-                `/${caseId}/assessments/new?discipline=UNIVERSAL&activity=DISCHARGE`,
+                `/cases/${caseId}/assessments/new?discipline=UNIVERSAL&activity=DISCHARGE`,
               )
             }
           >
