@@ -14,8 +14,9 @@ interface OrgProtectProps {
 
 /**
  * Gates the /org/[slug] workspace. Being authenticated is not enough — the user
- * must hold an ACTIVE membership of *this* org. The API enforces the same rule;
- * this only avoids rendering a shell the user has no data for.
+ * must hold an ACTIVE membership of *this* org, or be platform staff (the API's
+ * assertMember lets ADMIN/SUPERADMIN through, and the admin console links here).
+ * This only avoids rendering a shell the user has no data for.
  *
  * Shares its query with the "/" redirect for org accounts, so arriving from
  * login reuses the membership list that was just fetched.
@@ -23,15 +24,17 @@ interface OrgProtectProps {
 export function OrgProtect({ slug, children }: OrgProtectProps) {
   const { user, isReady } = useRequireAuth();
   const router = useRouter();
+  const isPlatformAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
 
   const { data: orgs, isError } = useQuery({
     queryKey: myOrganizationsKey(user?.id),
     queryFn: getMyOrganizations,
-    enabled: isReady && !!user,
+    enabled: isReady && !!user && !isPlatformAdmin,
   });
 
-  const isMember = orgs?.some((m) => m.organization.slug === slug && m.status === 'ACTIVE');
-  const denied = isError || (orgs !== undefined && !isMember);
+  const isMember =
+    isPlatformAdmin || orgs?.some((m) => m.organization.slug === slug && m.status === 'ACTIVE');
+  const denied = !isPlatformAdmin && (isError || (orgs !== undefined && !isMember));
 
   useEffect(() => {
     if (denied) router.replace('/');

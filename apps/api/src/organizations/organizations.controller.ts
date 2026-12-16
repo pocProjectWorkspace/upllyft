@@ -4,6 +4,9 @@ import { diskStorage } from 'multer';
 import { extname } from 'path';
 import { OrganizationsService } from './organizations.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorators';
+import { Role } from '@prisma/client';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { InviteMemberDto } from './dto/invite-member.dto';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
@@ -12,14 +15,19 @@ import { CreateOrganizationDto } from './dto/create-organization.dto';
 export class OrganizationsController {
     constructor(private readonly organizationsService: OrganizationsService) { }
 
+    // Platform console only (SUPERADMIN passes RolesGuard too). Therapists, nurseries and
+    // schools get their organisation through /clinic/practice and /facilities instead.
     @Post()
-    @UseGuards(JwtAuthGuard)
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     create(@Body() createOrgDto: CreateOrganizationDto, @Request() req: any) {
         const userId = req.user.id;
         return this.organizationsService.create({ ...createOrgDto, userId });
     }
 
     @Get()
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     findAll() {
         return this.organizationsService.findAll();
     }
