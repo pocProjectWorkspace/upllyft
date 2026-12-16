@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, Card, useToast } from '@upllyft/ui';
 import {
   downloadTherapistTemplate,
@@ -52,6 +52,7 @@ function emailNote(e: TherapistImportResult['emails'], dryRun: boolean): string 
  */
 export function TherapistImport({ apiBase, organizationName }: { apiBase: string; organizationName?: string }) {
   const { toast } = useToast();
+  const qc = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<TherapistImportResult | null>(null);
@@ -67,6 +68,8 @@ export function TherapistImport({ apiBase, organizationName }: { apiBase: string
       setResult(data);
       if (!dryRun) {
         toast({ title: 'Import finished', description: `${data.created} created, ${data.linked} added, ${data.errors} not imported.` });
+        // New therapists are pending verification: refresh the admin queue, counts and user lists.
+        qc.invalidateQueries({ queryKey: ['admin'] });
       }
     },
     onError: (err: any) => {
