@@ -228,39 +228,6 @@ export class OrganizationsService {
         };
     }
 
-    async create(data: { name: string; description?: string; userId: string }) {
-        const slug = data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-
-        // Check for existing slug
-        const existing = await this.prisma.organization.findUnique({ where: { slug } });
-        if (existing) {
-            throw new BadRequestException('Organization name already taken');
-        }
-
-        const org = await this.prisma.organization.create({
-            data: {
-                name: data.name,
-                slug,
-                description: data.description,
-                members: {
-                    create: {
-                        userId: data.userId,
-                        role: 'ADMIN',
-                        status: 'ACTIVE',
-                        joinedAt: new Date(),
-                    },
-                },
-            },
-        });
-
-        // Log organization creation
-        this.appLogger.logOrganization('CREATE_ORGANIZATION', org.id, data.userId, {
-            slug: org.slug,
-        });
-
-        return org;
-    }
-
     /**
      * Assert `userId` belongs to this org (any role) before serving org-internal
      * data. Platform admins pass through. Use for anything that exposes member
@@ -275,11 +242,15 @@ export class OrganizationsService {
 
         const member = await this.prisma.organizationMember.findUnique({
             where: { userId_organizationId: { userId, organizationId } },
-            select: { status: true },
+            select: { status: true, organization: { select: { status: true } } },
         });
 
         if (!member || member.status !== 'ACTIVE') {
             throw new ForbiddenException('You are not a member of this organization');
+        }
+        // Until a platform admin activates the org, its admins only get the setup wizard.
+        if (member.organization.status !== 'ACTIVE') {
+            throw new ForbiddenException('This organisation is not active yet');
         }
     }
 
@@ -847,13 +818,17 @@ export class OrganizationsService {
             throw new BadRequestException('You are already a member of this organization');
         }
 
+        // The first admin of an org a platform admin created: nobody else can approve them,
+        // so they join ACTIVE and the org moves on to setup.
+        const isFoundingAdmin = invitation.role === 'ADMIN' && invitation.organization.status === 'INVITED';
+
         const result = await this.prisma.$transaction(async (tx) => {
             const member = await tx.organizationMember.create({
                 data: {
                     userId,
                     organizationId: invitation.organizationId,
                     role: invitation.role,
-                    status: 'AWAITING_REVIEW',
+                    status: isFoundingAdmin ? 'ACTIVE' : 'AWAITING_REVIEW',
                     joinedAt: new Date(),
                 },
                 include: {
@@ -871,6 +846,13 @@ export class OrganizationsService {
                 }
             });
 
+            if (isFoundingAdmin) {
+                await tx.organization.update({
+                    where: { id: invitation.organizationId },
+                    data: { status: 'SETTING_UP' },
+                });
+            }
+
             return member;
         });
 
@@ -881,7 +863,9 @@ export class OrganizationsService {
                 id: result.id,
                 role: result.role,
                 organization: result.organization,
-            }
+            },
+            // Where the web app should take them: a founding admin goes straight to setup.
+            nextPath: isFoundingAdmin ? `/org/${result.organization.slug}/setup` : null,
         };
     }
 
@@ -991,7 +975,7 @@ export class OrganizationsService {
             where: { userId, status: 'ACTIVE' },
             include: {
                 organization: {
-                    select: { id: true, name: true, slug: true, logo: true, primaryColor: true },
+                    select: { id: true, name: true, slug: true, logo: true, primaryColor: true, status: true },
                 },
             },
             orderBy: { createdAt: 'asc' },

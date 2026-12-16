@@ -589,7 +589,8 @@ export class LibraryResourcesService {
 
   private async isOrgAdmin(actor: Actor, organizationId: string): Promise<boolean> {
     const membership = await this.prisma.organizationMember.findFirst({
-      where: { userId: actor.id, organizationId, status: 'ACTIVE', role: 'ADMIN' },
+      // An org still in setup or suspended can't manage its library yet.
+      where: { userId: actor.id, organizationId, status: 'ACTIVE', role: 'ADMIN', organization: { status: 'ACTIVE' } },
       select: { id: true },
     });
     return !!membership;

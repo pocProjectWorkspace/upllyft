@@ -55,10 +55,14 @@ export class EventsService {
             organizationId,
           },
         },
+        include: { organization: { select: { status: true } } },
       });
 
       if (!orgMembership || orgMembership.role !== 'ADMIN') {
         throw new ForbiddenException('Only organization admins can create org-wide events');
+      }
+      if (orgMembership.organization.status !== 'ACTIVE') {
+        throw new ForbiddenException('This organisation is not active yet');
       }
     }
 
