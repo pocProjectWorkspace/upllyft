@@ -74,7 +74,7 @@ export async function createPost(postData: CreatePostDto): Promise<Post> {
 
 export async function votePost(id: string, vote: 'up' | 'down' | null): Promise<void> {
   if (vote === null) {
-    await apiClient.delete(`/posts/${id}/vote`);
+    await apiClient.post(`/posts/${id}/vote`, { value: 0 });
   } else {
     await apiClient.post(`/posts/${id}/vote`, { value: vote === 'up' ? 1 : -1 });
   }
@@ -85,7 +85,7 @@ export async function bookmarkPost(id: string): Promise<void> {
 }
 
 export async function unbookmarkPost(id: string): Promise<void> {
-  await apiClient.delete(`/posts/${id}/bookmark`);
+  await apiClient.delete(`/bookmarks/post/${id}`);
 }
 
 export async function getTrendingPosts(limit = 5): Promise<Post[]> {

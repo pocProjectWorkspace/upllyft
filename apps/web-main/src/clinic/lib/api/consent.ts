@@ -26,7 +26,7 @@ export async function getPatientConsents(
   patientId: string,
 ): Promise<ConsentForm[]> {
   const { data } = await apiClient.get(
-    `/api/consent/patient/${patientId}`,
+    `/consent/patient/${patientId}`,
   );
   return data;
 }
@@ -34,6 +34,6 @@ export async function getPatientConsents(
 export async function sendConsentForm(
   payload: SendConsentPayload,
 ): Promise<ConsentForm> {
-  const { data } = await apiClient.post('/api/consent/send', payload);
+  const { data } = await apiClient.post('/consent/send', payload);
   return data;
 }

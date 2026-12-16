@@ -77,7 +77,7 @@ function AnswerCard({
         {/* Vote column */}
         <div className="flex flex-col items-center gap-1 flex-shrink-0">
           <button
-            onClick={() => voteAnswer.mutate({ answerId: answer.id, vote: answer.userVote === 'up' ? null : 'up' })}
+            onClick={() => voteAnswer.mutate({ answerId: answer.id, vote: 'up' })}
             className={`p-1.5 rounded-lg transition-colors ${
               answer.userVote === 'up' ? 'text-pink-600 bg-pink-50' : 'text-gray-400 hover:text-pink-600 hover:bg-pink-50'
             }`}
@@ -92,7 +92,7 @@ function AnswerCard({
             {answer.upvotes - answer.downvotes}
           </span>
           <button
-            onClick={() => voteAnswer.mutate({ answerId: answer.id, vote: answer.userVote === 'down' ? null : 'down' })}
+            onClick={() => voteAnswer.mutate({ answerId: answer.id, vote: 'down' })}
             className={`p-1.5 rounded-lg transition-colors ${
               answer.userVote === 'down' ? 'text-red-500 bg-red-50' : 'text-gray-400 hover:text-red-500 hover:bg-red-50'
             }`}

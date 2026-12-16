@@ -18,6 +18,9 @@ jobs:
       # prisma generate reads the datasource block; it does not connect, but the
       # env var must resolve. A dummy value is fine for generate/type-check/build.
       DATABASE_URL: postgresql://user:pass@localhost:5432/db
+      # The API type-check (tsc over ~80 Nest modules + the Prisma client) ran out of the
+      # default V8 heap and failed with exit 134 on several PRs. The runner has 16 GB.
+      NODE_OPTIONS: --max-old-space-size=6144
     steps:
       - uses: actions/checkout@v4
 

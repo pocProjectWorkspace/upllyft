@@ -507,11 +507,11 @@ export async function getReviews(worksheetId: string, filters?: { page?: number;
 }
 
 export async function deleteReview(worksheetId: string, reviewId: string): Promise<void> {
-  await apiClient.delete(`/worksheets/${worksheetId}/reviews/${reviewId}`);
+  await apiClient.delete(`/worksheets/reviews/${reviewId}`);
 }
 
 export async function markReviewHelpful(worksheetId: string, reviewId: string): Promise<WorksheetReview> {
-  const res = await apiClient.post(`/worksheets/${worksheetId}/reviews/${reviewId}/helpful`);
+  const res = await apiClient.post(`/worksheets/reviews/${reviewId}/helpful`);
   return res.data;
 }
 

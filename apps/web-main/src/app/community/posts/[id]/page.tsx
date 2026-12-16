@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import PostDetailClient from './post-detail-client';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+// NEXT_PUBLIC_API_URL is the API *origin* (no /api) — same convention as lib/server-user.ts.
+// Using it as the base sent /posts/:id to the API root, which 404s, so every shared post
+// link lost its title and preview.
+const API_ORIGIN = process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
 export async function generateMetadata({
   params,
@@ -11,7 +14,7 @@ export async function generateMetadata({
   const { id } = await params;
 
   try {
-    const res = await fetch(`${API_URL}/posts/${id}`, {
+    const res = await fetch(`${API_ORIGIN}/api/posts/${id}`, {
       next: { revalidate: 60 },
     });
 
