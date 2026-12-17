@@ -138,6 +138,9 @@ export class AuthController {
     @Req() req: express.Request,
     @Res({ passthrough: true }) res: express.Response,
   ) {
+    // Before the captcha, so nobody solves one only to be told sign-up is closed.
+    await this.authService.assertRegistrationOpen();
+
     // Prefer captchaToken from request body (eliminates cookie races),
     // fall back to cookie (multi-replica safe), then session (legacy).
     const expectedCaptcha = this.getExpectedCaptcha(

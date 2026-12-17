@@ -84,6 +84,23 @@ export class UpdateMilestonePlanDto {
   sharedWithParent?: boolean;
 }
 
+/** AI milestones added to an existing plan; without assessmentId, the child's latest completed screening is used. */
+export class GenerateMilestonesForPlanDto {
+  @IsOptional()
+  @IsString()
+  assessmentId?: string;
+
+  /** Keep only these developmental domains (case-insensitive). */
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  domains?: string[];
+
+  @IsOptional()
+  @IsString()
+  additionalContext?: string;
+}
+
 export class GenerateMilestonePlanDto {
   @IsString()
   assessmentId: string;

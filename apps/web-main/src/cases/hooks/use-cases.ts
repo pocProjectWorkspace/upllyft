@@ -634,8 +634,12 @@ export function useGenerateMilestonesAI() {
       qc.invalidateQueries({ queryKey: keys.milestonePlans(caseId) });
       toast({ title: 'AI milestones generated' });
     },
-    onError: () =>
-      toast({ title: 'Failed to generate AI milestones', variant: 'destructive' }),
+    onError: (e: any) =>
+      toast({
+        title: 'Failed to generate AI milestones',
+        description: e?.response?.data?.message,
+        variant: 'destructive',
+      }),
   });
 }
 

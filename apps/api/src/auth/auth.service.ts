@@ -2,7 +2,8 @@ import {
   Injectable,
   UnauthorizedException,
   ConflictException,
-  BadRequestException, Logger
+  BadRequestException, Logger,
+  ForbiddenException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { JwtService } from '@nestjs/jwt';
@@ -19,6 +20,7 @@ import { CaptchaService } from '../captcha/captcha.service';
 import * as crypto from 'crypto';
 import * as svgCaptcha from 'svg-captcha';
 import { PrismaService } from '../prisma/prisma.service';
+import { SystemSettingsService } from '../common/system-settings/system-settings.service';
 import { randomBytes as rb } from 'crypto';
 import { promisify } from 'util';
 import { AppLoggerService } from '../common/logging';
@@ -71,6 +73,7 @@ export class AuthService {
     private appLogger: AppLoggerService,
     private fcmTokenService: FcmTokenService,
     private legalAcceptance: LegalAcceptanceService,
+    private systemSettings: SystemSettingsService,
   ) {
     this.appLogger.setContext('AuthService');
   }
@@ -402,11 +405,19 @@ export class AuthService {
   /**
    * Register a new user and auto-login (return tokens)
    */
+  /** Admin → System settings → "Registration enabled". */
+  async assertRegistrationOpen(): Promise<void> {
+    if (!(await this.systemSettings.get()).registrationEnabled) {
+      throw new ForbiddenException('New registrations are currently closed.');
+    }
+  }
+
   async register(
     registerDto: any,
     sessionCaptcha?: string,
     client: { ipAddress?: string | null; userAgent?: string | null } = {},
   ): Promise<any> {
+    await this.assertRegistrationOpen();
     try {
       const { email, password, name, captcha, role, licenseNumber, specialization, yearsOfExperience, organization, bio, fcmToken, device } = registerDto;
 

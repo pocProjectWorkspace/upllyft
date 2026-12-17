@@ -33,6 +33,14 @@ export class RejectBookingDto {
     reason: string;
 }
 
+export class RescheduleBookingDto {
+    @IsDateString()
+    startDateTime: string;
+
+    @IsString()
+    timezone: string;
+}
+
 export class CancelBookingDto {
     @IsString()
     @IsOptional()

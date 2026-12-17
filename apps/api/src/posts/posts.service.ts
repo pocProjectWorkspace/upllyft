@@ -1,6 +1,7 @@
 // apps/api/src/posts/posts.service.ts
 import { Injectable, NotFoundException, ForbiddenException, Logger, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { SystemSettingsService } from '../common/system-settings/system-settings.service';
 import {
   Post,
   Prisma,
@@ -90,6 +91,7 @@ export class PostsService {
     private configService: ConfigService,
     private eventEmitter: EventEmitter2,
     private appLogger: AppLoggerService,
+    private systemSettings: SystemSettingsService,
   ) {
     // Check if AI should be enabled
     const apiKey = this.configService.get<string>('OPENAI_API_KEY');
@@ -836,6 +838,10 @@ export class PostsService {
   // ========================================
 
   async create(userId: string, createPostDto: CreatePostDto): Promise<Post> {
+    const { maxPostLength } = await this.systemSettings.get();
+    if ((createPostDto.content?.length ?? 0) > maxPostLength) {
+      throw new BadRequestException(`Posts can be at most ${maxPostLength} characters.`);
+    }
     try {
       // COMMUNITY VALIDATION - If communityId is provided, validate membership
       if (createPostDto.communityId) {

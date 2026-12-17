@@ -20,6 +20,7 @@ import {
   UpdateMilestoneDto,
   UpdateMilestonePlanDto,
   GenerateMilestonePlanDto,
+  GenerateMilestonesForPlanDto,
 } from './dto/milestone-plans.dto';
 
 @Controller('cases/:caseId/milestone-plans')
@@ -124,6 +125,17 @@ export class MilestonePlansController {
   }
 
   // ─── AI GENERATION ─────────────────────────────────────
+
+  @Post(':planId/ai-generate')
+  @CaseAccess('edit')
+  async generateForPlan(
+    @Param('caseId') caseId: string,
+    @Param('planId') planId: string,
+    @Body() dto: GenerateMilestonesForPlanDto,
+    @Req() req: any,
+  ) {
+    return this.plansService.addAiMilestones(caseId, planId, req.user.id, dto, this.milestoneAiService);
+  }
 
   @Post('generate')
   @CaseAccess('edit')

@@ -793,6 +793,41 @@ export class NotificationListeners {
     }
   }
 
+  /** The other side of a marketplace booking learns its new time. */
+  @OnEvent('booking.rescheduled')
+  async handleBookingRescheduled(payload: {
+    bookingId: string;
+    patientId: string;
+    therapistUserId: string;
+    rescheduledBy: 'PATIENT' | 'THERAPIST';
+    byName: string;
+    startDateTime: string;
+  }) {
+    try {
+      const start = new Date(payload.startDateTime);
+      const when = `${start.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} at ${start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+      const recipient = payload.rescheduledBy === 'PATIENT' ? payload.therapistUserId : payload.patientId;
+      const message = `${payload.byName} moved your session to ${when}.`;
+
+      await this.notificationService.createNotification({
+        userId: recipient,
+        type: NotificationType.SESSION_RESCHEDULED,
+        title: 'Session rescheduled',
+        message,
+        actionUrl: `/bookings/${payload.bookingId}`,
+        relatedEntityId: payload.bookingId,
+        priority: 'high',
+      });
+      await this.notificationService.sendToUsers([recipient], {
+        title: 'Session rescheduled',
+        body: message,
+        data: { type: 'booking', bookingId: payload.bookingId },
+      });
+    } catch (error) {
+      this.logger.error('Failed to process booking rescheduled notification', error);
+    }
+  }
+
   @OnEvent('community.invite')
   async handleCommunityInvite(payload: {
     communityId: string;

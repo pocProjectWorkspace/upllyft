@@ -1,6 +1,7 @@
 // apps/api/src/comments/comments.service.ts
-import { Injectable, NotFoundException, ForbiddenException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, Logger, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { SystemSettingsService } from '../common/system-settings/system-settings.service';
 import { Prisma } from '@prisma/client';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { UpdateCommentDto } from './dto/update-comment.dto';
@@ -15,10 +16,16 @@ export class CommentsService {
     private prisma: PrismaService,
     private aiService: AiService,
     private eventEmitter: EventEmitter2,
+    private systemSettings: SystemSettingsService,
   ) { }
 
   async create(userId: string, createCommentDto: CreateCommentDto): Promise<any> {
     const { postId, parentId, content } = createCommentDto;
+
+    const { maxCommentLength } = await this.systemSettings.get();
+    if ((content?.length ?? 0) > maxCommentLength) {
+      throw new BadRequestException(`Comments can be at most ${maxCommentLength} characters.`);
+    }
 
     // Verify post exists
     const post = await this.prisma.post.findUnique({

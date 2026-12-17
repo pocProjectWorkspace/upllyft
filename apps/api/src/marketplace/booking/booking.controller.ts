@@ -9,6 +9,7 @@ import {
     GetAvailableSlotsDto,
     CancelBookingDto,
     RejectBookingDto,
+    RescheduleBookingDto,
 } from './dto/booking.dto';
 
 @Controller('marketplace/bookings')
@@ -110,6 +111,15 @@ export class BookingController {
     /**
      * Cancel booking
      */
+    @Post(':id/reschedule')
+    async rescheduleBooking(
+        @Param('id') bookingId: string,
+        @Body() dto: RescheduleBookingDto,
+        @Req() req: any,
+    ) {
+        return this.bookingService.rescheduleBooking(bookingId, req.user.id, new Date(dto.startDateTime), dto.timezone);
+    }
+
     @Post(':id/cancel')
     async cancelBooking(
         @Param('id') bookingId: string,
