@@ -1,8 +1,10 @@
 import {
   Injectable,
   NotFoundException,
+  BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import type { MilestoneAiService } from './milestone-ai.service';
 import { Prisma } from '@prisma/client';
 import {
   CreateMilestonePlanDto,
@@ -145,6 +147,63 @@ export class MilestonePlansService {
 
     await this.auditLog(caseId, userId, 'MILESTONE_ADDED', 'Milestone', milestone.id);
     return milestone;
+  }
+
+  /**
+   * "AI Generate" on an existing plan: milestones from a screening (the one given, else the
+   * case child's latest completed one), optionally limited to some domains, appended to the
+   * plan and returned.
+   */
+  async addAiMilestones(
+    caseId: string,
+    planId: string,
+    userId: string,
+    dto: { assessmentId?: string; domains?: string[]; additionalContext?: string },
+    ai: MilestoneAiService,
+  ) {
+    const plan = await this.prisma.milestonePlan.findFirst({
+      where: { id: planId, caseId },
+      select: { id: true, case: { select: { childId: true } } },
+    });
+    if (!plan) throw new NotFoundException('Milestone plan not found');
+
+    let assessmentId = dto.assessmentId;
+    if (assessmentId) {
+      const owned = await this.prisma.assessment.findFirst({
+        where: { id: assessmentId, childId: plan.case.childId },
+        select: { id: true },
+      });
+      if (!owned) throw new BadRequestException('That screening is not for this child');
+    } else {
+      const latest = await this.prisma.assessment.findFirst({
+        where: { childId: plan.case.childId, status: { in: ['COMPLETED', 'TIER1_COMPLETE'] } },
+        orderBy: [{ completedAt: 'desc' }, { createdAt: 'desc' }],
+        select: { id: true },
+      });
+      if (!latest) {
+        throw new BadRequestException(
+          'This child has no completed screening yet. Complete a screening, or add milestones manually.',
+        );
+      }
+      assessmentId = latest.id;
+    }
+
+    let generated = await ai.generateMilestonesFromScreening(assessmentId, dto.additionalContext);
+    if (dto.domains?.length) {
+      const wanted = new Set(dto.domains.map((d) => d.toLowerCase()));
+      generated = generated.filter((m) => wanted.has(m.domain.toLowerCase()));
+    }
+    if (!generated.length) return [];
+
+    return this.bulkAddMilestones(caseId, planId, userId, {
+      milestones: generated.map((m) => ({
+        domain: m.domain,
+        description: m.description,
+        expectedAge: m.expectedAge,
+        targetDate: m.targetDate,
+        linkedScreeningId: assessmentId,
+      })),
+    });
   }
 
   async bulkAddMilestones(caseId: string, planId: string, userId: string, dto: BulkCreateMilestonesDto) {

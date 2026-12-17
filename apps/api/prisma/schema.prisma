@@ -2286,6 +2286,8 @@ model PlatformSettings {
   enableMarketplace            Boolean  @default(true)
   parentOnboardingEnabled      Boolean  @default(true)
   therapistOnboardingEnabled   Boolean  @default(true)
+  // Admin → System settings (see src/common/system-settings). Missing keys use defaults.
+  systemSettings               Json?
   createdAt                    DateTime @default(now())
   updatedAt                    DateTime @updatedAt
 

@@ -20,6 +20,7 @@ import { AppController } from './app.controller';
 // Core modules
 import { PrismaModule } from './prisma/prisma.module';
 import { StorageModule } from './common/storage/storage.module';
+import { SystemSettingsModule } from './common/system-settings/system-settings.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 
@@ -165,6 +166,7 @@ import { ShortlistModule } from './marketplace/shortlist/shortlist.module';
     // Core modules
     PrismaModule,
     StorageModule,
+    SystemSettingsModule,
     AuthModule,
     UsersModule,
 

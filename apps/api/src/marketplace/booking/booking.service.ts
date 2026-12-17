@@ -369,6 +369,81 @@ export class BookingService {
     }
 
     /**
+     * Move a booking to a new time. Either side can do it: the parent who booked, or the
+     * therapist (matched by user, since Booking.therapistId is the TherapistProfile id).
+     * Same rules as booking: 12 hours' notice and no overlap with the therapist's other
+     * sessions. Price, payment and status stay as they are.
+     */
+    async rescheduleBooking(bookingId: string, userId: string, startDateTime: Date, timezone: string) {
+        const booking = await this.prisma.booking.findUnique({
+            where: { id: bookingId },
+            include: { therapist: { include: { user: true } }, patient: true },
+        });
+        if (!booking) throw new NotFoundException('Booking not found');
+
+        const isPatient = booking.patientId === userId;
+        const isTherapist = booking.therapist.userId === userId;
+        if (!isPatient && !isTherapist) {
+            throw new BadRequestException('Unauthorized to reschedule this booking');
+        }
+
+        if (!['PENDING_ACCEPTANCE', 'ACCEPTED', 'CONFIRMED'].includes(booking.status)) {
+            throw new BadRequestException('Booking cannot be rescheduled in its current state');
+        }
+        if (booking.startDateTime <= new Date()) {
+            throw new BadRequestException('This session has already started');
+        }
+        if (Number.isNaN(startDateTime.getTime())) {
+            throw new BadRequestException('Invalid start time');
+        }
+        if (startDateTime.getTime() === booking.startDateTime.getTime()) {
+            throw new BadRequestException('Choose a different time');
+        }
+        if (differenceInHours(startDateTime, new Date()) < 12) {
+            throw new BadRequestException('Sessions must be rescheduled at least 12 hours in advance');
+        }
+
+        const endDateTime = addMinutes(startDateTime, booking.duration);
+        const conflict = await this.prisma.booking.findFirst({
+            where: {
+                id: { not: bookingId },
+                therapistId: booking.therapistId,
+                startDateTime: { lt: endDateTime },
+                endDateTime: { gt: startDateTime },
+                status: { in: ['PENDING_ACCEPTANCE', 'ACCEPTED', 'CONFIRMED', 'IN_PROGRESS'] },
+            },
+            select: { id: true },
+        });
+        if (conflict) throw new BadRequestException('This time slot is no longer available');
+
+        const updated = await this.prisma.booking.update({
+            where: { id: bookingId },
+            data: { startDateTime, endDateTime, timezone, rescheduledAt: new Date() },
+        });
+
+        // Keep the Meet invite in step; a calendar failure must not undo the reschedule.
+        if (booking.calendarEventId) {
+            try {
+                await this.googleMeetService.updateMeetingEvent(booking.calendarEventId, startDateTime, endDateTime, timezone);
+            } catch (error) {
+                this.logger.error(`Calendar update failed for booking ${bookingId}: ${(error as Error).message}`);
+            }
+        }
+
+        this.eventEmitter.emit('booking.rescheduled', {
+            bookingId,
+            patientId: booking.patientId,
+            therapistUserId: booking.therapist.userId,
+            rescheduledBy: isPatient ? 'PATIENT' : 'THERAPIST',
+            byName: (isPatient ? booking.patient.name : booking.therapist.user.name) || (isPatient ? 'The parent' : 'Your therapist'),
+            startDateTime: startDateTime.toISOString(),
+        });
+
+        this.logger.log(`Booking ${bookingId} rescheduled by ${isPatient ? 'patient' : 'therapist'} ${userId}`);
+        return updated;
+    }
+
+    /**
      * Auto-cancel booking (e.g., when acceptance deadline expires)
      */
     private async cancelBookingAutomatically(bookingId: string, reason: string) {
