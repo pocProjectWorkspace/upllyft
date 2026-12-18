@@ -4,9 +4,10 @@ import { PushNotificationService } from './push.service';
 import { ReminderScheduler } from './reminder.scheduler';
 import { NotificationHandlers } from './notification.handlers';
 import { PrismaModule } from '../../prisma/prisma.module';
+import { EmailModule } from '../../email/email.module';
 
 @Module({
-    imports: [PrismaModule],
+    imports: [PrismaModule, EmailModule],
     providers: [
         EmailService,
         PushNotificationService,

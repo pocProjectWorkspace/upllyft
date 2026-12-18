@@ -1,68 +1,39 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import * as nodemailer from 'nodemailer';
+import { EmailService as PlatformEmailService } from '../../email/email.service';
 import { SendEmailDto } from './dto/notification.dto';
 
+/**
+ * Marketplace booking emails (requests, confirmations, reminders). Sends through the
+ * platform EmailService so they use the configured provider (Brevo in production) and its
+ * sender (BREVO_FROM_EMAIL), the daily budget and EMAIL_SEND_DISABLED — this used to open
+ * its own Gmail SMTP connection, which Railway blocks, as SENDGRID_FROM_EMAIL.
+ */
 @Injectable()
 export class EmailService {
     private readonly logger = new Logger(EmailService.name);
-    private transporter: nodemailer.Transporter;
 
-    constructor(private configService: ConfigService) {
-        this.initializeTransporter();
-    }
-
-    private initializeTransporter() {
-        const emailProvider = this.configService.get('EMAIL_PROVIDER', 'smtp');
-
-        if (emailProvider === 'sendgrid') {
-            // SendGrid configuration
-            this.transporter = nodemailer.createTransport({
-                host: 'smtp.sendgrid.net',
-                port: 587,
-                secure: false,
-                auth: {
-                    user: 'apikey',
-                    pass: this.configService.get('SENDGRID_API_KEY'),
-                },
-            });
-        } else {
-            // SMTP configuration
-            this.transporter = nodemailer.createTransport({
-                host: this.configService.get('SMTP_HOST', 'smtp.gmail.com'),
-                port: parseInt(this.configService.get('SMTP_PORT', '587')),
-                secure: this.configService.get('SMTP_SECURE', 'false') === 'true',
-                auth: {
-                    user: this.configService.get('SMTP_USER'),
-                    pass: this.configService.get('SMTP_PASS'),
-                },
-            });
-        }
-
-        this.logger.log(`Email service initialized with provider: ${emailProvider}`);
-    }
+    constructor(
+        private readonly platformEmail: PlatformEmailService,
+        private readonly configService: ConfigService,
+    ) {}
 
     /**
      * Send email
      */
     async sendEmail(dto: SendEmailDto): Promise<boolean> {
         try {
-            const fromEmail =
-                this.configService.get('SENDGRID_FROM_EMAIL') ||
-                this.configService.get('SMTP_USER');
-            const fromName = this.configService.get('SENDGRID_FROM_NAME', 'Upllyft');
-
-            const mailOptions = {
-                from: `${fromName} <${fromEmail}>`,
+            const result = await this.platformEmail.sendEmail({
                 to: dto.to,
                 subject: dto.subject,
                 html: dto.html,
                 text: dto.text,
-            };
-
-            const result = await this.transporter.sendMail(mailOptions);
-            this.logger.log(`Email sent to ${dto.to}: ${dto.subject}`);
-            return true;
+                tags: ['marketplace', 'transactional'],
+            });
+            if (!result.success) {
+                this.logger.error(`Failed to send email to ${dto.to}: ${result.error}`);
+            }
+            return result.success;
         } catch (error) {
             this.logger.error(`Failed to send email to ${dto.to}:`, error);
             return false;
@@ -249,7 +220,7 @@ export class EmailService {
             
             <p>Please review and respond to this request within 4 hours.</p>
             
-            <a href="${this.configService.get('FRONTEND_URL')}/therapist/bookings" class="button">View Booking</a>
+            <a href="${this.configService.get('FRONTEND_URL')}/booking/therapist/bookings" class="button">View Booking</a>
           </div>
           <div class="footer">
             <p>© 2026 Upllyft. All rights reserved.</p>
@@ -295,7 +266,7 @@ export class EmailService {
             <p>You'll receive reminder notifications before your session.</p>
             
             <a href="${data.googleMeetLink}" class="button">Join Session</a>
-            <a href="${this.configService.get('FRONTEND_URL')}/patient/bookings" class="button">View Details</a>
+            <a href="${this.configService.get('FRONTEND_URL')}/booking/bookings" class="button">View Details</a>
           </div>
           <div class="footer">
             <p>© 2026 Upllyft. All rights reserved.</p>
@@ -339,7 +310,7 @@ export class EmailService {
             <p>Your payment has been refunded and should appear in your account within 5-7 business days.</p>
             <p>We encourage you to browse other available therapists or try a different time slot.</p>
             
-            <a href="${this.configService.get('FRONTEND_URL')}/therapists" class="button">Find Another Therapist</a>
+            <a href="${this.configService.get('FRONTEND_URL')}/booking" class="button">Find Another Therapist</a>
           </div>
           <div class="footer">
             <p>© 2026 Upllyft. All rights reserved.</p>
