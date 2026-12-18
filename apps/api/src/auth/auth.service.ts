@@ -907,7 +907,7 @@ export class AuthService {
               <a href="${frontendUrl}/dashboard" class="button">Go to Dashboard</a>
             </div>
             <p style="font-size: 14px; color: #718096;">
-              Need help? Contact us at <a href="mailto:support@upllyft.com">support@upllyft.com</a>
+              Need help? Contact us at <a href="mailto:${this.configService.get<string>('SUPPORT_EMAIL', 'support@upllyft.com')}">${this.configService.get<string>('SUPPORT_EMAIL', 'support@upllyft.com')}</a>
             </p>
           </div>
         </div>
