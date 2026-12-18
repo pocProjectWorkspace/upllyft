@@ -2,24 +2,55 @@
 
 import Image from '@/components/app-image';
 import { apiClient } from '@upllyft/api-client';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // The API requires a captcha here (same flow as /register): the image comes with a
+  // signed captchaToken that is echoed back so verification works across replicas.
+  const [captcha, setCaptcha] = useState('');
+  const [captchaImage, setCaptchaImage] = useState('');
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaLoading, setCaptchaLoading] = useState(false);
+
+  const loadCaptcha = useCallback(async () => {
+    setCaptchaLoading(true);
+    try {
+      const { data } = await apiClient.get<{ image: string; captchaToken?: string }>('/auth/captcha/generate');
+      setCaptchaImage(data.image);
+      setCaptchaToken(data.captchaToken || '');
+    } catch {
+      setError('Failed to load captcha. Please refresh.');
+    } finally {
+      setCaptchaLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCaptcha();
+  }, [loadCaptcha]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    if (!captcha.trim()) {
+      setError('Please enter the captcha');
+      return;
+    }
     setSubmitting(true);
 
     try {
-      await apiClient.post('/auth/forgot-password', { email });
+      await apiClient.post('/auth/forgot-password', { email, captcha, captchaToken });
       setSuccess(true);
     } catch (err: any) {
-      setError(err?.response?.data?.message || 'Something went wrong. Please try again.');
+      const message = err?.response?.data?.message;
+      setError((Array.isArray(message) ? message[0] : message) || 'Something went wrong. Please try again.');
+      // A captcha can only be tried once.
+      setCaptcha('');
+      loadCaptcha();
     } finally {
       setSubmitting(false);
     }
@@ -79,6 +110,47 @@ export default function ForgotPasswordPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
                 required
+                className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Enter the characters you see</label>
+              <div className="flex items-center gap-3 mb-2">
+                {captchaLoading ? (
+                  <div className="flex-1 h-14 bg-gray-100 rounded-xl animate-pulse" />
+                ) : captchaImage ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- data: URI from the API
+                  <img
+                    src={captchaImage}
+                    alt="Captcha"
+                    className="flex-1 h-14 border border-gray-200 rounded-xl bg-white object-contain"
+                  />
+                ) : (
+                  <div className="flex-1 h-14 bg-red-50 border border-red-200 rounded-xl flex items-center justify-center">
+                    <span className="text-xs text-red-500">Failed to load</span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCaptcha('');
+                    loadCaptcha();
+                  }}
+                  disabled={captchaLoading}
+                  className="px-3 py-2.5 rounded-xl border border-gray-200 bg-white text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+                  title="Refresh captcha"
+                >
+                  Refresh
+                </button>
+              </div>
+              <input
+                type="text"
+                value={captcha}
+                onChange={(e) => setCaptcha(e.target.value)}
+                placeholder="Enter captcha"
+                required
+                autoComplete="off"
                 className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
               />
             </div>
