@@ -607,7 +607,14 @@ export class AuthService {
             facilityId: true,
             role: true,
             status: true,
-            facility: { select: { name: true, type: true, organizationId: true } },
+            facility: {
+              select: {
+                name: true,
+                type: true,
+                organizationId: true,
+                organization: { select: { slug: true } },
+              },
+            },
           },
           orderBy: { createdAt: 'asc' },
         },
@@ -661,6 +668,7 @@ export class AuthService {
         facilityName: m.facility.name,
         facilityType: m.facility.type,
         organizationId: m.facility.organizationId,
+        organizationSlug: m.facility.organization.slug,
         role: m.role,
         status: m.status,
       })),

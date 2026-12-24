@@ -59,6 +59,7 @@ export interface UserFacilityMembership {
   facilityName: string;
   facilityType: 'CLINIC' | 'NURSERY' | 'SCHOOL';
   organizationId: string;
+  organizationSlug: string;
   role: string;
   status: string;
 }
