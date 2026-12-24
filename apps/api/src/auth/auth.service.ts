@@ -598,6 +598,26 @@ export class AuthService {
             organization: true,
           },
         },
+        // Every site the user staffs. The JWT carries ONE clinicId (the oldest
+        // membership — see resolveTenantClaims), which cannot express a group admin
+        // who runs several sites; this list is what a site switcher reads instead.
+        facilityMemberships: {
+          where: { status: 'ACTIVE' },
+          select: {
+            facilityId: true,
+            role: true,
+            status: true,
+            facility: {
+              select: {
+                name: true,
+                type: true,
+                organizationId: true,
+                organization: { select: { slug: true } },
+              },
+            },
+          },
+          orderBy: { createdAt: 'asc' },
+        },
         therapistProfile: {
           include: {
             clinic: true,
@@ -614,7 +634,7 @@ export class AuthService {
 
     this.logger.debug(`getProfile: userId=${userId}, memberships=${user.organizationMemberships?.length ?? 0}`);
 
-    const { password: _, ...userWithoutPassword } = user;
+    const { password: _, facilityMemberships, ...userWithoutPassword } = user;
 
     let clinic: any = null;
     if (user.role === 'ADMIN' && user.adminOfClinic) {
@@ -629,11 +649,29 @@ export class AuthService {
     // in the User.image column.
     // `ssoSource` is forwarded so frontends can apply per-origin
     // theming (e.g. OneVoice skin on feeds/screening pages).
+    // `organizationMemberships` keeps its full rows (nothing downstream changes)
+    // and additionally carries the org's `slug` and `name` flat on each row, the
+    // shape `facilityMemberships` uses, so a client can build an org/site switcher
+    // from /auth/me alone. Mirrored in packages/types/src/user.ts.
     return {
       ...userWithoutPassword,
       avatar: userWithoutPassword.image ?? null,
       ssoSource: (userWithoutPassword as any).ssoSource ?? null,
       clinic,
+      organizationMemberships: user.organizationMemberships.map(m => ({
+        ...m,
+        slug: m.organization.slug,
+        name: m.organization.name,
+      })),
+      facilityMemberships: facilityMemberships.map(m => ({
+        facilityId: m.facilityId,
+        facilityName: m.facility.name,
+        facilityType: m.facility.type,
+        organizationId: m.facility.organizationId,
+        organizationSlug: m.facility.organization.slug,
+        role: m.role,
+        status: m.status,
+      })),
     };
   }
 

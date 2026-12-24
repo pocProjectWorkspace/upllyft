@@ -66,6 +66,15 @@ export class OrgLifecycleService {
     return this.config.get<string>('FRONTEND_URL', 'http://localhost:3000').replace(/\/$/, '');
   }
 
+  /**
+   * Where an organisation ADMIN lands: Upllyft for Organisations when ORG_APP_URL is
+   * set, otherwise the hub. Member invites (OrganizationsService.inviteMember) still
+   * go to the hub — a therapist joining a practice works there, not in the org app.
+   */
+  private get orgAppUrl(): string {
+    return (this.config.get<string>('ORG_APP_URL') || this.frontendUrl).replace(/\/$/, '');
+  }
+
   // ─── Platform admin ─────────────────────────────────────────
 
   /** Creates the org at INVITED and emails its admin an invitation. The creator is NOT added. */
@@ -279,8 +288,9 @@ export class OrgLifecycleService {
   }
 
   private async sendAdminInvite(email: string, token: string, inviterName: string, orgName: string) {
+    const link = `${this.orgAppUrl}/accept-invitation?token=${token}`;
     try {
-      await this.email.sendInvitationEmail(email, token, inviterName, orgName);
+      await this.email.sendInvitationEmail(email, token, inviterName, orgName, link);
     } catch (error) {
       // The invitation row exists either way; the admin console can resend.
       this.logger.error(`Admin invitation email to ${email} failed: ${(error as Error).message}`);

@@ -43,7 +43,7 @@ export class FacilitiesController {
   @Post()
   @UseGuards(RolesGuard)
   @Roles(Role.EDUCATOR, Role.ORGANIZATION, Role.THERAPIST, Role.ADMIN, Role.SUPERADMIN)
-  @ApiOperation({ summary: 'Create a facility (NURSERY or SCHOOL)' })
+  @ApiOperation({ summary: 'Create a facility (NURSERY or SCHOOL; CLINIC for org/platform admins)' })
   create(@Req() req: any, @Body() dto: CreateFacilityDto) {
     return this.facilities.create(req.user, dto);
   }

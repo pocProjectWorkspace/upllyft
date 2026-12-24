@@ -23,7 +23,10 @@ const ORG = {
   setupSubmittedAt: null,
 };
 
-function setup(org: Record<string, unknown> = ORG, opts: { role?: string; member?: { role: string; status: string } | null } = {}) {
+function setup(
+  org: Record<string, unknown> = ORG,
+  opts: { role?: string; member?: { role: string; status: string } | null; env?: Record<string, string> } = {},
+) {
   const prisma = {
     organization: {
       findUnique: jest.fn().mockResolvedValue(org),
@@ -35,10 +38,14 @@ function setup(org: Record<string, unknown> = ORG, opts: { role?: string; member
       findMany: jest.fn().mockResolvedValue([{ user: { email: 'a@sunrise.example', name: 'A' } }]),
       count: jest.fn().mockResolvedValue(1),
     },
-    organizationInvitation: { count: jest.fn().mockResolvedValue(0) },
+    organizationInvitation: {
+      count: jest.fn().mockResolvedValue(0),
+      findFirst: jest.fn().mockResolvedValue({ id: 'inv1', email: 'new-admin@sunrise.example' }),
+      update: jest.fn().mockResolvedValue({}),
+    },
   };
   const email = { sendEmail: jest.fn().mockResolvedValue({ success: true }), sendInvitationEmail: jest.fn() };
-  const config = { get: (_k: string, d: string) => d };
+  const config = { get: (k: string, d?: string) => opts.env?.[k] ?? d };
   const service = new OrgLifecycleService(
     prisma as unknown as PrismaService,
     email as unknown as EmailService,
@@ -101,5 +108,36 @@ describe('OrgLifecycleService.submitSetup', () => {
   it('cannot be submitted twice', async () => {
     const { service } = setup({ ...ORG, status: 'IN_REVIEW' });
     await expect(service.submitSetup('sunrise', 'u1')).rejects.toThrow(/already been submitted/);
+  });
+});
+
+describe('OrgLifecycleService admin invitation link', () => {
+  const INVITED = { ...ORG, status: 'INVITED' };
+  const linkSentTo = (email: { sendInvitationEmail: jest.Mock }) =>
+    email.sendInvitationEmail.mock.calls[0][4] as string;
+
+  it('points at Upllyft for Organisations when ORG_APP_URL is set', async () => {
+    const { service, email } = setup(INVITED, { env: { ORG_APP_URL: 'http://localhost:3010/' } });
+    await service.resendAdminInvite('org1', 'platform-admin');
+
+    expect(email.sendInvitationEmail).toHaveBeenCalledWith(
+      'new-admin@sunrise.example',
+      expect.any(String),
+      'Admin',
+      'Sunrise',
+      expect.stringMatching(/^http:\/\/localhost:3010\/accept-invitation\?token=[0-9a-f]{64}$/),
+    );
+  });
+
+  it('falls back to FRONTEND_URL when ORG_APP_URL is unset', async () => {
+    const { service, email } = setup(INVITED, { env: { FRONTEND_URL: 'https://app.example' } });
+    await service.resendAdminInvite('org1', 'platform-admin');
+    expect(linkSentTo(email)).toMatch(/^https:\/\/app\.example\/accept-invitation\?token=/);
+  });
+
+  it('treats an empty ORG_APP_URL as unset', async () => {
+    const { service, email } = setup(INVITED, { env: { ORG_APP_URL: '' } });
+    await service.resendAdminInvite('org1', 'platform-admin');
+    expect(linkSentTo(email)).toMatch(/^http:\/\/localhost:3000\/accept-invitation\?token=/);
   });
 });

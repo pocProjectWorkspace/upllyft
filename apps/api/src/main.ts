@@ -149,6 +149,7 @@ if (!sessionSecret && nodeEnv === 'production') {
       /\.safehaven-upllyft\.com$/,
       'http://localhost:3000', // web-main (the hub; all product sections live under it)
       'http://localhost:3008', // landing
+      'http://localhost:3010', // web-orgs (Upllyft for Organisations)
       ...extraOrigins,
     ],
     credentials: true,

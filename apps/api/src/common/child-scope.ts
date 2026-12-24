@@ -42,13 +42,19 @@ export function childInFacility(facilityId: string | null): Prisma.ChildWhereInp
  * A roster row is a name and a consent status. It is not the record — opening that
  * still goes through `resolveChildAccess()`, which requires an ACTIVE affiliation
  * AND a live consent. That split (list ≠ read) is the F2 decision, unchanged.
+ *
+ * Accepts a list of facility ids for the organisation-wide roster (every site of a
+ * group). An EMPTY list matches nothing — a group with no sites has no roster — and
+ * only `null` means platform-wide.
  */
-export function childOnRoster(facilityId: string | null): Prisma.ChildWhereInput {
-  if (!facilityId) return {};
+export function childOnRoster(
+  facilityId: string | readonly string[] | null,
+): Prisma.ChildWhereInput {
+  if (facilityId === null) return {};
   return {
     affiliations: {
       some: {
-        facilityId,
+        facilityId: typeof facilityId === 'string' ? facilityId : { in: [...facilityId] },
         status: { in: ['PENDING_CONSENT', 'ACTIVE'] },
         endedAt: null,
       },

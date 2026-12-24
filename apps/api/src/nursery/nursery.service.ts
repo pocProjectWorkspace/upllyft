@@ -48,33 +48,57 @@ export class NurseryService {
   async roster(actor: FacilityActor, facilityId: string) {
     await assertFacilityMember(this.prisma, actor, facilityId);
 
+    // One site: the facility is the path parameter, so its columns are dropped.
+    return (await this.rosterRows([facilityId])).map(
+      ({ facilityId: _facilityId, facilityName: _facilityName, ...row }) => row,
+    );
+  }
+
+  /**
+   * Roster rows for a set of facilities — one row per live (child, facility)
+   * affiliation, each stamped with the facility it belongs to, so a group with
+   * several sites sees a child enrolled at two of them twice, once per site.
+   *
+   * NO AUTHORISATION HERE. Callers assert membership first: `roster()` against the
+   * one facility, the organisation-wide roster against the organisation. An empty
+   * list returns nothing rather than everything.
+   */
+  async rosterRows(facilityIds: readonly string[]) {
+    if (facilityIds.length === 0) return [];
+    const facilityId = { in: [...facilityIds] };
+
     const children = await this.prisma.child.findMany({
-      where: childOnRoster(facilityId),
+      where: childOnRoster(facilityIds),
       select: {
         id: true,
         firstName: true,
         dateOfBirth: true,
         gender: true,
         affiliations: {
-          where: { facilityId, endedAt: null },
+          where: {
+            facilityId,
+            status: { in: ['PENDING_CONSENT', 'ACTIVE'] },
+            endedAt: null,
+          },
           select: {
             id: true,
             status: true,
             dataScope: true,
             startedAt: true,
+            facility: { select: { id: true, name: true } },
             room: { select: { id: true, name: true } },
             keyworker: {
               select: { id: true, user: { select: { id: true, name: true } } },
             },
           },
-          take: 1,
+          orderBy: { startedAt: 'asc' },
         },
         // Both consents, not just the observation one. They are separate permissions
         // and the roster must not conflate them: a nursery that may note observations
         // still may not run a screening.
         consents: {
           where: { facilityId, revokedAt: null },
-          select: { id: true, type: true, createdAt: true },
+          select: { id: true, type: true, createdAt: true, facilityId: true },
         },
         guardians: {
           where: { isPrimaryContact: true },
@@ -83,48 +107,60 @@ export class NurseryService {
         },
         claims: {
           where: { facilityId },
-          select: { id: true, status: true, expiresAt: true },
+          select: { id: true, status: true, expiresAt: true, facilityId: true },
           orderBy: { createdAt: 'desc' },
-          take: 1,
         },
       },
       orderBy: { firstName: 'asc' },
     });
 
-    return children.map(c => {
-      const aff = c.affiliations[0];
-      const claim = c.claims[0];
+    return children.flatMap((c) => {
       const guardian = c.guardians[0];
-      const consentGranted = c.consents.some(x => x.type === NURSERY_CONSENT_TYPE);
-      const screeningConsentGranted = c.consents.some(x => x.type === 'ASSESSMENT');
 
-      return {
-        childId: c.id,
-        firstName: c.firstName,
-        dateOfBirth: c.dateOfBirth,
-        gender: c.gender,
-        affiliationId: aff?.id ?? null,
-        affiliationStatus: aff?.status ?? null,
-        room: aff?.room ?? null,
-        keyworker: aff?.keyworker
-          ? { memberId: aff.keyworker.id, name: aff.keyworker.user.name }
-          : null,
-        // false => the record is LOCKED. The nursery may see this row and nothing
-        // behind it. This is the gate working, not a bug.
-        consentGranted,
-        // A SEPARATE permission. Observing a child is not screening them.
-        screeningConsentGranted,
-        guardian: guardian
-          ? {
-              name: guardian.fullName,
-              email: guardian.email,
-              onPlatform: guardian.userId !== null,
-            }
-          : null,
-        claim: claim
-          ? { id: claim.id, status: claim.status, expiresAt: claim.expiresAt }
-          : null,
-      };
+      return c.affiliations.map((aff) => {
+        // Consent and claims are granted TO A FACILITY. A consent held by the
+        // nursery says nothing about the clinic next door in the same group.
+        const consents = c.consents.filter(
+          (x) => x.facilityId === aff.facility.id,
+        );
+        const claim = c.claims.find((x) => x.facilityId === aff.facility.id);
+        const consentGranted = consents.some(
+          (x) => x.type === NURSERY_CONSENT_TYPE,
+        );
+        const screeningConsentGranted = consents.some(
+          (x) => x.type === 'ASSESSMENT',
+        );
+
+        return {
+          facilityId: aff.facility.id,
+          facilityName: aff.facility.name,
+          childId: c.id,
+          firstName: c.firstName,
+          dateOfBirth: c.dateOfBirth,
+          gender: c.gender,
+          affiliationId: aff.id,
+          affiliationStatus: aff.status,
+          room: aff.room ?? null,
+          keyworker: aff.keyworker
+            ? { memberId: aff.keyworker.id, name: aff.keyworker.user.name }
+            : null,
+          // false => the record is LOCKED. The nursery may see this row and nothing
+          // behind it. This is the gate working, not a bug.
+          consentGranted,
+          // A SEPARATE permission. Observing a child is not screening them.
+          screeningConsentGranted,
+          guardian: guardian
+            ? {
+                name: guardian.fullName,
+                email: guardian.email,
+                onPlatform: guardian.userId !== null,
+              }
+            : null,
+          claim: claim
+            ? { id: claim.id, status: claim.status, expiresAt: claim.expiresAt }
+            : null,
+        };
+      });
     });
   }
 
