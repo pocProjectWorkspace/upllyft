@@ -279,15 +279,19 @@ The Upllyft Team
   }
 
   /**
-   * Send account invitation email
+   * Send account invitation email.
+   *
+   * `inviteLink` overrides the default hub link — the organisation admin invite points
+   * at Upllyft for Organisations (ORG_APP_URL) instead. The caller builds it so the
+   * one place that knows which app an invitee lands in is the one that invited them.
    */
   async sendInvitationEmail(
     email: string,
     inviteToken: string,
     inviterName: string,
     organizationName?: string,
+    inviteLink: string = `${this.frontendUrl}/accept-invitation?token=${inviteToken}`,
   ): Promise<boolean> {
-    const inviteLink = `${this.frontendUrl}/accept-invitation?token=${inviteToken}`;
 
     const html = this.buildInvitationHtml(inviteLink, inviterName, organizationName);
     const text = `
