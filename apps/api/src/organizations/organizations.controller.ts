@@ -11,12 +11,14 @@ import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { InviteMemberDto } from './dto/invite-member.dto';
 import { AdminCreateOrganizationDto, ReviewOrganizationDto, UpdateOrgSetupDto } from './dto/org-lifecycle.dto';
 import { OrgLifecycleService } from './org-lifecycle.service';
+import { OrgRosterService } from './org-roster.service';
 
 @Controller('organizations')
 export class OrganizationsController {
     constructor(
         private readonly organizationsService: OrganizationsService,
         private readonly lifecycle: OrgLifecycleService,
+        private readonly roster: OrgRosterService,
     ) { }
 
     // Platform console only (SUPERADMIN passes RolesGuard too). Therapists, nurseries and
@@ -483,6 +485,22 @@ export class OrganizationsController {
     @UseGuards(JwtAuthGuard)
     getOrgRoster(@Param('slug') slug: string, @Request() req: any) {
         return this.organizationsService.getOrgRoster(slug, req.user.id);
+    }
+
+    /**
+     * Organisation-wide roster — every child affiliated to any of this org's sites,
+     * in the same row shape as GET /facilities/:facilityId/roster plus the site
+     * (`facilityId`, `facilityName`). `?facilityId=` narrows to one site.
+     * Org members, site staff and platform admins; anyone else gets 404.
+     */
+    @Get(':slug/children')
+    @UseGuards(JwtAuthGuard)
+    getOrgChildren(
+        @Param('slug') slug: string,
+        @Query('facilityId') facilityId: string | undefined,
+        @Request() req: any
+    ) {
+        return this.roster.children(req.user, slug, facilityId || undefined);
     }
 
     /** Families queue — every case belonging to this org. */
