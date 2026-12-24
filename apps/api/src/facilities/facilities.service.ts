@@ -3,6 +3,7 @@ import {
   Logger,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { FacilityType, LicenseAuthority, OrgKind, Prisma } from '@prisma/client';
@@ -36,6 +37,11 @@ const ORG_KIND_FOR: Record<FacilityType, OrgKind> = {
   SCHOOL: 'SCHOOL_GROUP',
 };
 
+/** Platform staff. Same pair `RolesGuard` treats as the console: ADMIN, and SUPERADMIN above it. */
+function isPlatformAdmin(actor: FacilityActor): boolean {
+  return actor.role === 'ADMIN' || actor.role === 'SUPERADMIN';
+}
+
 @Injectable()
 export class FacilitiesService {
   private readonly logger = new Logger(FacilitiesService.name);
@@ -45,23 +51,21 @@ export class FacilitiesService {
   /**
    * Create a facility.
    *
-   * CLINIC IS DELIBERATELY NOT CREATABLE HERE. `Child.clinicId` is still an FK to
-   * the legacy `Clinic` table, so a clinic facility only works if a `Clinic` row
-   * exists under the same id — the invariant the Phase C backfill established. We
-   * cannot honour that here, because `Clinic.adminId` is `@unique`: one clinic per
-   * admin. A clinic GROUP with two sites therefore cannot have two Clinic rows
-   * under one owner, so "just dual-write the legacy row" is not merely ugly, it is
-   * unrepresentable — it is blocker 2 of the tenancy design, and the reason
-   * `Facility` exists at all. Clinic creation stays on the legacy path until Phase F
-   * drops `Child.clinicId`; then this restriction lifts and the `if` below dies.
+   * CLINIC IS ADMIN-ONLY HERE: a platform admin, or an ADMIN of the organisation the
+   * clinic is being added to (`organizationId` required). It is a NATIVE facility —
+   * no legacy `Clinic` row is written. `Child.clinicId` is still an FK to `Clinic`,
+   * and `Clinic.adminId` is `@unique` (one clinic per admin), so a clinic GROUP with
+   * two sites cannot have two Clinic rows under one owner — blocker 2 of the tenancy
+   * design and the reason `Facility` exists. The consequence, until Phase F drops
+   * `Child.clinicId`: children at a natively-created clinic are reachable through
+   * their affiliations (`childInFacility()`), not through the un-migrated readers
+   * that still scope on `clinicId`. That is acceptable for a group's second site,
+   * which is what this path is for. A single practice still goes through clinic
+   * setup, which mirrors its Clinic row to a facility.
    */
   async create(actor: FacilityActor, dto: CreateFacilityDto) {
     if (dto.type === 'CLINIC') {
-      throw new BadRequestException(
-        'Clinics cannot yet be created here — the legacy clinic record is still the ' +
-          'system of record for patients. Create the clinic through clinic setup; it is ' +
-          'mirrored to a facility automatically.',
-      );
+      await this.assertMayCreateClinic(actor, dto);
     }
 
     this.assertAuthorityFitsType(dto.type, dto.licenseAuthority);
@@ -510,6 +514,28 @@ export class FacilitiesService {
     }
   }
 
+  /**
+   * Who may add a CLINIC: platform staff, or an ADMIN of the organisation named in
+   * `organizationId`. Owning a nursery does not qualify, and nor does being a
+   * THERAPIST — a clinic is where cases, diagnoses and billing happen, so the
+   * account's admin signs it into existence, not any staff member.
+   */
+  private async assertMayCreateClinic(actor: FacilityActor, dto: CreateFacilityDto) {
+    if (isPlatformAdmin(actor)) return;
+
+    const who =
+      'Only a platform admin or an admin of the organisation (pass its organizationId) ' +
+      'can create a clinic. Nurseries and schools can be created by their owner.';
+
+    if (!dto.organizationId) throw new ForbiddenException(who);
+
+    const membership = await this.prisma.organizationMember.findFirst({
+      where: { organizationId: dto.organizationId, userId: actor.id, status: 'ACTIVE', role: 'ADMIN' },
+      select: { id: true },
+    });
+    if (!membership) throw new ForbiddenException(who);
+  }
+
   /** Reuse the caller's organization if they named one they administer; else mint it. */
   private async resolveOrganization(
     actor: FacilityActor,
@@ -527,7 +553,7 @@ export class FacilitiesService {
       });
 
       // Not an admin of it => as far as this caller is concerned it isn't there.
-      if (!membership && actor.role !== 'SUPERADMIN') {
+      if (!membership && !isPlatformAdmin(actor)) {
         throw new NotFoundException('Organization not found.');
       }
 

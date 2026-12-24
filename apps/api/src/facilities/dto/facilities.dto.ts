@@ -9,8 +9,10 @@ import {
 import { FacilityType, LicenseAuthority, Emirate, FacilityRole } from '@prisma/client';
 
 /**
- * NOTE ON `FacilityType`: creation is restricted to NURSERY | SCHOOL at the service
- * layer, not here, so the rejection carries a reason the caller can act on rather
+ * NOTE ON `FacilityType`: NURSERY | SCHOOL may be created by anyone the controller
+ * admits (the creator becomes OWNER). CLINIC is restricted at the service layer, not
+ * here, to platform admins and to ADMINs of the organisation named in
+ * `organizationId`, so the rejection carries a reason the caller can act on rather
  * than a bare enum validation error. See FacilitiesService.create.
  */
 export class CreateFacilityDto {
