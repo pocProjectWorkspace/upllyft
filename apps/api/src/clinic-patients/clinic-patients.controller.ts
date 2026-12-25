@@ -10,11 +10,9 @@ import {
   Req,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
-import { Roles } from '../auth/decorators/roles.decorators';
-import { Role } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
 import { ClinicPatientsService } from './clinic-patients.service';
-import { resolveClinicScope } from '../common/tenant-scope';
+import { resolveFacilityOrClinicScope } from '../common/facility-or-clinic-scope';
 import {
   ListPatientsQueryDto,
   UpdatePatientStatusDto,
@@ -22,31 +20,50 @@ import {
   CreateWalkinPatientDto,
 } from './dto/clinic-patients.dto';
 
+/**
+ * Scope: `?facilityId=` names the clinic explicitly (organisation workspaces that
+ * run several clinics); without it the token's clinicId applies, exactly as before.
+ * Role checks moved from `@Roles(ADMIN, THERAPIST)` into the resolver, because a
+ * facility member or organisation admin may hold any platform role.
+ */
 @Controller('admin/patients')
-@UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(Role.ADMIN, Role.THERAPIST)
+@UseGuards(JwtAuthGuard)
 export class ClinicPatientsController {
-  constructor(private readonly clinicPatientsService: ClinicPatientsService) { }
+  constructor(
+    private readonly clinicPatientsService: ClinicPatientsService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  private scope(req: any, facilityId?: string, write = false) {
+    return resolveFacilityOrClinicScope(this.prisma, req.user, facilityId, { write });
+  }
 
   @Post()
-  @Roles(Role.ADMIN, Role.THERAPIST)
-  async createWalkinPatient(@Body() dto: CreateWalkinPatientDto, @Req() req: any) {
-    return this.clinicPatientsService.createWalkinPatient(dto, req.user.id, resolveClinicScope(req.user));
+  async createWalkinPatient(
+    @Body() dto: CreateWalkinPatientDto,
+    @Req() req: any,
+    @Query('facilityId') facilityId?: string,
+  ) {
+    return this.clinicPatientsService.createWalkinPatient(dto, req.user.id, await this.scope(req, facilityId, true));
   }
 
   @Get()
-  async listPatients(@Query() query: ListPatientsQueryDto, @Req() req: any) {
-    return this.clinicPatientsService.listPatients(query, resolveClinicScope(req.user));
+  async listPatients(@Query() query: ListPatientsQueryDto, @Req() req: any, @Query('facilityId') facilityId?: string) {
+    return this.clinicPatientsService.listPatients(query, await this.scope(req, facilityId));
   }
 
   @Get('therapists')
-  async getTherapistsList(@Req() req: any) {
-    return this.clinicPatientsService.getTherapistsList(resolveClinicScope(req.user));
+  async getTherapistsList(@Req() req: any, @Query('facilityId') facilityId?: string) {
+    return this.clinicPatientsService.getTherapistsList(await this.scope(req, facilityId));
   }
 
   @Get(':childId')
-  async getPatientDetail(@Param('childId') childId: string, @Req() req: any) {
-    return this.clinicPatientsService.getPatientDetail(childId, resolveClinicScope(req.user));
+  async getPatientDetail(
+    @Param('childId') childId: string,
+    @Req() req: any,
+    @Query('facilityId') facilityId?: string,
+  ) {
+    return this.clinicPatientsService.getPatientDetail(childId, await this.scope(req, facilityId));
   }
 
   @Patch(':childId')
@@ -54,17 +71,18 @@ export class ClinicPatientsController {
     @Param('childId') childId: string,
     @Body() dto: UpdatePatientStatusDto,
     @Req() req: any,
+    @Query('facilityId') facilityId?: string,
   ) {
-    return this.clinicPatientsService.updatePatientStatus(childId, dto, resolveClinicScope(req.user));
+    return this.clinicPatientsService.updatePatientStatus(childId, dto, await this.scope(req, facilityId, true));
   }
 
   @Post(':childId/assign')
-  @Roles(Role.ADMIN, Role.THERAPIST)
   async assignTherapist(
     @Param('childId') childId: string,
     @Body() dto: AssignTherapistDto,
     @Req() req: any,
+    @Query('facilityId') facilityId?: string,
   ) {
-    return this.clinicPatientsService.assignTherapist(childId, dto, resolveClinicScope(req.user));
+    return this.clinicPatientsService.assignTherapist(childId, dto, await this.scope(req, facilityId, true));
   }
 }
