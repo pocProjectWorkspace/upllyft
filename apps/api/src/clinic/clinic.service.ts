@@ -51,6 +51,31 @@ export class ClinicService {
         return clinic;
     }
 
+    /**
+     * The clinic to manage therapists for: a legacy Clinic row, or a CLINIC facility
+     * created through POST /facilities, which has no Clinic row (`legacy: false`).
+     * Staffing is facility membership either way; only the profile's legacy
+     * `clinicId` FK needs the Clinic row.
+     */
+    private async requireClinicLike(
+        clinicId: string | null,
+    ): Promise<{ id: string; name: string; legacy: boolean }> {
+        if (!clinicId) throw new NotFoundException('Clinic not found for this admin');
+        const clinic = await this.prisma.clinic.findUnique({
+            where: { id: clinicId },
+            select: { id: true, name: true },
+        });
+        if (clinic) return { ...clinic, legacy: true };
+        const facility = await this.prisma.facility.findUnique({
+            where: { id: clinicId },
+            select: { id: true, name: true, type: true },
+        });
+        if (!facility || facility.type !== 'CLINIC') {
+            throw new NotFoundException('Clinic not found for this admin');
+        }
+        return { id: facility.id, name: facility.name, legacy: false };
+    }
+
     // --- Practice setup (self-onboarded therapists) ---
 
     /**
@@ -350,7 +375,7 @@ export class ClinicService {
      * duplicated. Anyone else with that email is a conflict.
      */
     async createClinicTherapist(clinicId: string | null, dto: CreateClinicTherapistDto) {
-        const clinic = await this.requireClinic(clinicId);
+        const clinic = await this.requireClinicLike(clinicId);
         const email = dto.email.trim().toLowerCase();
 
         const existing = await this.prisma.user.findUnique({
@@ -394,7 +419,7 @@ export class ClinicService {
                 ? await tx.therapistProfile.update({
                     where: { id: existing.therapistProfile.id },
                     data: {
-                        clinicId: clinic.id,
+                        ...(clinic.legacy ? { clinicId: clinic.id } : {}),
                         ...(dto.title ? { title: dto.title } : {}),
                         ...(dto.specializations?.length ? { specializations: dto.specializations } : {}),
                         ...(!existing.therapistProfile.department && (dto.title || dto.specializations?.length)
@@ -408,7 +433,7 @@ export class ClinicService {
                         title: dto.title,
                         specializations: dto.specializations,
                         department: inferDepartment(dto.title, dto.specializations),
-                        clinicId: clinic.id,
+                        ...(clinic.legacy ? { clinicId: clinic.id } : {}),
                         isActive: true,
                         acceptingBookings: true,
                         credentialStatus: 'PENDING',
@@ -493,7 +518,7 @@ export class ClinicService {
     // --- Session Types & Pricing ---
 
     private async resolveTherapistProfile(clinicId: string | null, therapistUserId: string) {
-        const clinic = await this.requireClinic(clinicId);
+        const clinic = await this.requireClinicLike(clinicId);
 
         // Linked by the legacy profile FK, or staffed through facility membership
         // (how the directory and the patients screens scope): either counts.
