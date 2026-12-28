@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { therapistInFacility } from '../common/child-scope';
 import { EmailService } from '../email/email.service';
 import { Role } from '@prisma/client';
 import { isClinicAdmin, practiceComplianceFor } from '../common/clinic-admin';
@@ -494,10 +495,15 @@ export class ClinicService {
     private async resolveTherapistProfile(clinicId: string | null, therapistUserId: string) {
         const clinic = await this.requireClinic(clinicId);
 
-        const profile = await this.prisma.therapistProfile.findUnique({
-            where: { userId: therapistUserId },
+        // Linked by the legacy profile FK, or staffed through facility membership
+        // (how the directory and the patients screens scope): either counts.
+        const profile = await this.prisma.therapistProfile.findFirst({
+            where: {
+                userId: therapistUserId,
+                OR: [{ clinicId: clinic.id }, therapistInFacility(clinic.id)],
+            },
         });
-        if (!profile || profile.clinicId !== clinic.id) {
+        if (!profile) {
             throw new NotFoundException('Therapist not found in this clinic');
         }
 

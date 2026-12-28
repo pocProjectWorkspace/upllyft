@@ -6,15 +6,19 @@ import {
     Delete,
     Body,
     Param,
+    Query,
     UseGuards,
     Req,
+    ForbiddenException,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorators';
 import { Role } from '@prisma/client';
 import { ClinicService } from './clinic.service';
-import { ClinicAdminGuard } from '../common/clinic-admin';
+import { ClinicAdminGuard, managedClinicFor } from '../common/clinic-admin';
+import { PrismaService } from '../prisma/prisma.service';
+import { resolveFacilityOrClinicScope } from '../common/facility-or-clinic-scope';
 import {
     CreateClinicTherapistDto,
     UpdateTherapistScheduleDto,
@@ -52,30 +56,56 @@ export class PracticeController {
  * Clinic administration: platform/clinic ADMINs and anyone who owns or administers
  * a clinic facility (e.g. a therapist running their own practice). Every handler
  * acts on req.managedClinic, set by ClinicAdminGuard.
+ *
+ * The therapist routes also accept `?facilityId=` (organisation workspaces that run
+ * several clinics): the clinic is then that facility (Clinic.id === Facility.id),
+ * and authority is resolved against it instead of the caller's managed clinic.
  */
 @Controller('admin/clinic')
-@UseGuards(JwtAuthGuard, ClinicAdminGuard)
+@UseGuards(JwtAuthGuard)
 export class ClinicController {
-    constructor(private readonly clinicService: ClinicService) { }
+    constructor(
+        private readonly clinicService: ClinicService,
+        private readonly prisma: PrismaService,
+    ) { }
+
+    /** The clinic a therapist-management call acts on. */
+    private async clinicFor(req: any, facilityId?: string): Promise<string | null> {
+        if (facilityId) {
+            return resolveFacilityOrClinicScope(this.prisma, req.user, facilityId, { write: true });
+        }
+        // No facility named: exactly what ClinicAdminGuard + req.managedClinic did.
+        const user = req.user;
+        const managed = await managedClinicFor(this.prisma, user);
+        if (user.role === 'ADMIN' || user.role === 'SUPERADMIN') return managed;
+        if (managed) return managed;
+        throw new ForbiddenException('Only the clinic owner or administrators can do this.');
+    }
 
     @Get()
+    @UseGuards(ClinicAdminGuard)
     async getClinic(@Req() req: any) {
         return this.clinicService.getClinic(req.managedClinic);
     }
 
     @Patch()
+    @UseGuards(ClinicAdminGuard)
     async updateClinic(@Body() dto: UpdateClinicDto, @Req() req: any) {
         return this.clinicService.updateClinic(req.managedClinic, dto);
     }
 
     @Get('therapists')
-    async getTherapists(@Req() req: any) {
-        return this.clinicService.getClinicTherapists(req.managedClinic);
+    async getTherapists(@Req() req: any, @Query('facilityId') facilityId?: string) {
+        return this.clinicService.getClinicTherapists(await this.clinicFor(req, facilityId));
     }
 
     @Post('therapists')
-    async createTherapist(@Body() dto: CreateClinicTherapistDto, @Req() req: any) {
-        return this.clinicService.createClinicTherapist(req.managedClinic, dto);
+    async createTherapist(
+        @Body() dto: CreateClinicTherapistDto,
+        @Req() req: any,
+        @Query('facilityId') facilityId?: string,
+    ) {
+        return this.clinicService.createClinicTherapist(await this.clinicFor(req, facilityId), dto);
     }
 
     @Patch('therapists/:therapistId/schedule')
@@ -83,8 +113,9 @@ export class ClinicController {
         @Param('therapistId') therapistId: string,
         @Body() dto: UpdateTherapistScheduleDto,
         @Req() req: any,
+        @Query('facilityId') facilityId?: string,
     ) {
-        return this.clinicService.updateTherapistSchedule(therapistId, dto, req.managedClinic);
+        return this.clinicService.updateTherapistSchedule(therapistId, dto, await this.clinicFor(req, facilityId));
     }
 
     // --- Session Types ---
@@ -93,8 +124,9 @@ export class ClinicController {
     async getSessionTypes(
         @Param('therapistId') therapistId: string,
         @Req() req: any,
+        @Query('facilityId') facilityId?: string,
     ) {
-        return this.clinicService.getTherapistSessionTypes(req.managedClinic, therapistId);
+        return this.clinicService.getTherapistSessionTypes(await this.clinicFor(req, facilityId), therapistId);
     }
 
     @Post('therapists/:therapistId/session-types')
@@ -102,8 +134,9 @@ export class ClinicController {
         @Param('therapistId') therapistId: string,
         @Body() dto: CreateSessionTypeDto,
         @Req() req: any,
+        @Query('facilityId') facilityId?: string,
     ) {
-        return this.clinicService.createSessionType(req.managedClinic, therapistId, dto);
+        return this.clinicService.createSessionType(await this.clinicFor(req, facilityId), therapistId, dto);
     }
 
     @Patch('therapists/:therapistId/session-types/:sessionTypeId')
@@ -112,8 +145,9 @@ export class ClinicController {
         @Param('sessionTypeId') sessionTypeId: string,
         @Body() dto: UpdateSessionTypeDto,
         @Req() req: any,
+        @Query('facilityId') facilityId?: string,
     ) {
-        return this.clinicService.updateSessionType(req.managedClinic, therapistId, sessionTypeId, dto);
+        return this.clinicService.updateSessionType(await this.clinicFor(req, facilityId), therapistId, sessionTypeId, dto);
     }
 
     @Delete('therapists/:therapistId/session-types/:sessionTypeId')
@@ -121,8 +155,9 @@ export class ClinicController {
         @Param('therapistId') therapistId: string,
         @Param('sessionTypeId') sessionTypeId: string,
         @Req() req: any,
+        @Query('facilityId') facilityId?: string,
     ) {
-        return this.clinicService.deleteSessionType(req.managedClinic, therapistId, sessionTypeId);
+        return this.clinicService.deleteSessionType(await this.clinicFor(req, facilityId), therapistId, sessionTypeId);
     }
 
     // --- Pricing ---
@@ -131,8 +166,9 @@ export class ClinicController {
     async getPricing(
         @Param('therapistId') therapistId: string,
         @Req() req: any,
+        @Query('facilityId') facilityId?: string,
     ) {
-        return this.clinicService.getTherapistPricing(req.managedClinic, therapistId);
+        return this.clinicService.getTherapistPricing(await this.clinicFor(req, facilityId), therapistId);
     }
 
     @Post('therapists/:therapistId/pricing')
@@ -140,7 +176,8 @@ export class ClinicController {
         @Param('therapistId') therapistId: string,
         @Body() dto: UpsertSessionPricingDto,
         @Req() req: any,
+        @Query('facilityId') facilityId?: string,
     ) {
-        return this.clinicService.upsertSessionPricing(req.managedClinic, therapistId, dto);
+        return this.clinicService.upsertSessionPricing(await this.clinicFor(req, facilityId), therapistId, dto);
     }
 }

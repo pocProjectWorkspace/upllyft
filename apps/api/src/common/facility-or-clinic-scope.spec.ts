@@ -1,6 +1,9 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { resolveFacilityOrClinicScope } from './facility-or-clinic-scope';
 
+jest.mock('./clinic-admin', () => ({ managedClinicFor: jest.fn() }));
+import { managedClinicFor } from './clinic-admin';
+
 const FACILITY = { id: 'fac-1', type: 'CLINIC', organizationId: 'org-1' };
 
 function db(overrides: Partial<Record<'facility' | 'member' | 'orgMember', any>> = {}) {
@@ -29,6 +32,28 @@ describe('resolveFacilityOrClinicScope', () => {
       await expect(
         resolveFacilityOrClinicScope(db(), { id: 'u', role: 'PARENT', clinicId: 'c-1' }),
       ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('with legacyClinicAdmin, a therapist must own the token clinic (what ClinicAdminGuard did)', async () => {
+      (managedClinicFor as jest.Mock).mockResolvedValueOnce(null);
+      await expect(
+        resolveFacilityOrClinicScope(db(), { id: 'u', role: 'THERAPIST', clinicId: 'c-1' }, undefined, {
+          legacyClinicAdmin: true,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      (managedClinicFor as jest.Mock).mockResolvedValueOnce('c-1');
+      await expect(
+        resolveFacilityOrClinicScope(db(), { id: 'u', role: 'THERAPIST', clinicId: 'c-1' }, undefined, {
+          legacyClinicAdmin: true,
+        }),
+      ).resolves.toBe('c-1');
+      (managedClinicFor as jest.Mock).mockClear();
+      await expect(
+        resolveFacilityOrClinicScope(db(), { id: 'u', role: 'ADMIN', clinicId: 'c-1' }, undefined, {
+          legacyClinicAdmin: true,
+        }),
+      ).resolves.toBe('c-1');
+      expect(managedClinicFor).not.toHaveBeenCalled();
     });
 
     it('fails closed for an unauthenticated request', async () => {

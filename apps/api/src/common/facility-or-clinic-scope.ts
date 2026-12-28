@@ -2,6 +2,7 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { FACILITY_ADMIN_ROLES } from './facility-scope';
 import { resolveClinicScope, type TenantActor } from './tenant-scope';
+import { managedClinicFor } from './clinic-admin';
 
 /**
  * Clinic endpoints addressed by an EXPLICIT facility (`?facilityId=`), with the
@@ -24,6 +25,8 @@ import { resolveClinicScope, type TenantActor } from './tenant-scope';
  * ADMIN / THERAPIST / SUPERADMIN only, scoped by the token's clinicId. That check
  * used to live in `@Roles(ADMIN, THERAPIST)` on the controller class, which had to
  * go because facility members and org admins may hold any platform role.
+ * `legacyClinicAdmin: true` reproduces `ClinicAdminGuard` on that path instead:
+ * platform admins, or the owner/administrator of the token's clinic.
  */
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -35,7 +38,7 @@ export async function resolveFacilityOrClinicScope(
   prisma: Db,
   actor: TenantActor | undefined,
   facilityId?: string | null,
-  opts: { write?: boolean } = {},
+  opts: { write?: boolean; legacyClinicAdmin?: boolean } = {},
 ): Promise<string | null> {
   if (!actor) throw new ForbiddenException('Not authenticated');
 
@@ -43,7 +46,15 @@ export async function resolveFacilityOrClinicScope(
     if (!LEGACY_ROLES.has(actor.role)) {
       throw new ForbiddenException('Only clinic admins and therapists can do this.');
     }
-    return resolveClinicScope(actor);
+    const scope = resolveClinicScope(actor);
+    if (opts.legacyClinicAdmin && actor.role !== 'ADMIN' && actor.role !== 'SUPERADMIN') {
+      const managed = await managedClinicFor(prisma, actor);
+      if (!managed || (scope && scope !== managed)) {
+        throw new ForbiddenException('Only the clinic owner or administrators can do this.');
+      }
+      return managed;
+    }
+    return scope;
   }
 
   const facility = await prisma.facility.findUnique({
