@@ -438,8 +438,10 @@ export class ClinicTherapistsService {
     // If filtering by a specific therapist, only include active therapists with that ID
     // Otherwise, include all active therapists so empty columns show up
     if (!query.therapistId) {
+      // Same scope as the bookings above: padding used to list every active
+      // therapist on the platform as an empty column.
       const allTherapists = await this.prisma.therapistProfile.findMany({
-        where: { isActive: true },
+        where: { isActive: true, ...therapistInFacility(facilityId) },
         select: {
           id: true,
           user: { select: { id: true, name: true, image: true } },
